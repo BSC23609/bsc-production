@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Work orders from a sales order</h1>
+  <div class="muted">Upload the sales order PDF from SAP (or a scan / photo). Draft work orders are made for every line that needs cutting.</div></div>
+  <span class="sp"></span><a class="btn sec" href="/wo">All work orders</a></div>
+
+<div class="card" style="margin-bottom:16px">
+<form method="post" action="/wo/from-so" enctype="multipart/form-data" x-data="{busy:false, n:0}" @submit="busy=true">
+  <label class="drop">
+    <input type="file" name="files" accept=".pdf,.jpg,.jpeg,.png,.webp" multiple required @change="n = $event.target.files.length">
+    <span x-show="!n"><b>Choose sales order files</b> or drop them here. PDF from SAP, scan or phone photo. Up to 10 at a time.</span>
+    <span x-show="n" x-text="n + (n == 1 ? ' file chosen' : ' files chosen')"></span>
+  </label>
+  <div style="display:flex;gap:14px;align-items:center;margin-top:12px;flex-wrap:wrap">
+    <label class="small"><input type="checkbox" name="again"> Make new drafts even if this SO already has work orders</label>
+    <span class="sp"></span>
+    <button class="btn" :disabled="busy" x-text="busy ? 'Reading...' : 'Read and create drafts'">Read and create drafts</button>
+  </div>
+</form>
+</div>
+
+{% if results %}
+{% for r in results %}
+<div class="card" style="margin-bottom:16px">
+  <div class="sohead">
+    <div><div class="small muted">{{ r.file }}</div>
+    {% if r.so %}<h2 style="margin:4px 0">{{ r.so.so_ref }} <span class="small muted">{{ r.so.so_date }}</span>
+      {% if r.how == 'ocr' %}<span class="st s-amber">read from scan, check carefully</span>{% endif %}</h2>{% endif %}</div>
+  </div>
+  {% if r.error %}<div class="flash err">{{ r.error }}</div>
+  {% else %}
+  <div class="sogrid">
+    <div><span>Customer</span><b>{{ r.so.bill_to }}</b><small>{{ r.so.bill_gstin }}</small></div>
+    <div><span>Ship to</span><b>{{ r.so.ship_to }}</b><small>{{ r.so.ship_gstin }}</small></div>
+    <div><span>PO no.</span><b>{{ r.so.po_no or '-' }}</b></div>
+    <div><span>Executive</span><b>{{ r.so.executive or '-' }}</b></div>
+    <div><span>Lines / tons</span><b>{{ r.so.lines|length }} · {{ r.so.total_qty|qty }} t</b></div>
+    <div><span>Payment</span><b>{{ r.so.payment_terms or '-' }}</b></div>
+  </div>
+  {% if r.existing %}
+  <div class="flash warn">This sales order already has work orders:
+    {% for w in r.existing %}<a href="/wo/{{ w.id }}">{{ w.doc_no }}</a> ({{ w.status }}){{ ', ' if not loop.last }}{% endfor %}.
+    Nothing new was made. Tick "Make new drafts even if..." to create them again.</div>
+  {% endif %}
+  {% for d in r.drafts %}{% set w = d.wo %}{% set g = d.group %}
+  <div class="draft">
+    <div class="drow">
+      <div><a class="dno" href="/wo/{{ w.id }}">{{ w.doc_no }}</a> <span class="st s-grey">Draft (Planning)</span>
+        <div class="small">Coil size {{ g.thick|n }} × {{ g.width|n }} mm {{ g.grade }} · need {{ g.need|qty }} t</div>
+        <div class="small">{% if g.coil %}Coil <b>{{ g.coil.batch }}</b> ({{ g.coil.on_hand|qty }} t, {{ g.coil.whs }}{% if w.input_bin_code %} / {{ w.input_bin_code }}{% endif %}){% else %}<b class="bad-t">No coil picked</b>{% endif %}</div></div>
+      <span class="sp"></span>
+      <a class="btn" href="/wo/{{ w.id }}/edit">Check and save</a>
+      <a class="btn sec" href="/wo/{{ w.id }}/card" target="_blank">Print job card</a>
+    </div>
+    <table class="t"><tr><th>SO line</th><th>Output item</th><th class="n">Size</th><th class="n">Pcs</th><th class="n">Tons</th><th class="n">By size</th></tr>
+    {% for ln in g.lines %}<tr><td>{{ ln.sno }}{% if ln.material_no %}<div class="small muted">{{ ln.material_no }}</div>{% endif %}</td>
+      <td>{% if ln.item %}{{ ln.item.code }}<div class="small muted">{{ ln.item.name }}</div>{% else %}<span class="bad-t">not found</span><div class="small muted">{{ ln.description }}</div>{% endif %}</td>
+      <td class="n">{{ ln.thick|n }} × {{ ln.width|n }} × {{ ln.length|n }}</td><td class="n">{{ ln.pcs }}</td><td class="n">{{ ln.qty|qty }}</td>
+      <td class="n {{ 'bad-t' if ln.warn }}">{{ ln.theo|qty if ln.theo else '' }}</td></tr>{% endfor %}
+    </table>
+    {% if d.checks %}<ul class="checks">{% for c in d.checks %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endfor %}
+  {% if r.skipped %}<div class="small muted" style="margin-top:8px">Not made into work orders:
+    {% for ln in r.skipped %}line {{ ln.sno }} {{ ln.description }} ({{ ln.qty|qty }} t) - {{ ln.why }}{{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+  {% if r.drafts|length > 1 %}<p style="margin-top:10px">{% for d in r.drafts %}<a class="btn sec" href="/wo/{{ d.wo.id }}/card" target="_blank">Print {{ d.wo.doc_no }}</a> {% endfor %}</p>{% endif %}
+  {% endif %}
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

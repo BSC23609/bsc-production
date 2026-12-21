@@ -30,7 +30,8 @@
   <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
   <a href="/floor">Shop floor (tablet)</a>
   <div class="grp">Production</div>
-  <a href="/wo" class="{{ 'on' if p.startswith('/wo') or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
+  <a href="/wo" class="{{ 'on' if (p.startswith('/wo') and not p.startswith('/wo/from-so')) or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
+  {% if can('plan') %}<a href="/wo/from-so" class="{{ 'on' if p.startswith('/wo/from-so') }}">Upload sales order</a>{% endif %}
   <a href="/wip" class="{{ 'on' if p.startswith('/wip') }}">WIP / completion</a>
   <a href="/quality" class="{{ 'on' if p.startswith('/quality') }}">Quality inspection</a>
   <a href="/adjust" class="{{ 'on' if p.startswith('/adjust') }}">Weight adjustment</a>

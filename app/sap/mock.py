@@ -40,6 +40,30 @@ ITEMS = [
     ("HRC000000000143", "HR PLATE 12X1500XCTL", "E250", 12, 1500, 0),
     ("JW000000000262", "WHEELS INDIA HR COIL 12.1X1250", "S355", 12.1, 1250, 0),
     ("RDU000000000268", "WUHAN HR PRIME BLANKS/FLATS 12.1X105X2486 WIR006", "S355", 12.1, 105, 2486),
+    # sizes on the Dec 2026 sample sales orders (SO 28505, 28522, 28529-28531)
+    ("HR000000000140", "SAIL HR COIL 5.8MMX1250/E250", "E250", 5.8, 1250, 0),
+    ("HR000000000141", "SAIL HR COIL 7.8MMX1250/E250", "E250", 7.8, 1250, 0),
+    ("HR000000000142", "SAIL HR COIL 4.8MMX1250/E250", "E250", 4.8, 1250, 0),
+    ("HR000000000143", "SAIL HR COIL 3MMX1500/E250", "E250", 3, 1500, 0),
+    ("HR000000000144", "SAIL HR COIL 5MMX1500/E250", "E250", 5, 1500, 0),
+    ("HR000000000145", "SAIL HR COIL 8MMX1250/E250", "E250", 8, 1250, 0),
+    ("HR000000000146", "SAIL HR COIL 12MMX1250/E250", "E250", 12, 1250, 0),
+    ("HR000000000147", "SAIL HR COIL 16MMX1500/E350", "E350", 16, 1500, 0),
+    ("HRC000000000201", "HR PLATE 5.8X1250X2500XE250", "E250", 5.8, 1250, 2500),
+    ("HRC000000000202", "HR PLATE 7.8X1250X2500XE250", "E250", 7.8, 1250, 2500),
+    ("HRC000000000203", "HR SHEET 4.8X1250X2500XE250", "E250", 4.8, 1250, 2500),
+    ("HRC000000000204", "HR SHEET 03X1500X2500XE250", "E250", 3, 1500, 2500),
+    ("HRC000000000205", "HR PLATE 05X1500XCTLXE250", "E250", 5, 1500, 0),
+    ("HRC000000000206", "HR PLATE 08X1250X2500XE250", "E250", 8, 1250, 2500),
+    ("HRC000000000207", "HR PLATE 10X1250X2500XE250", "E250", 10, 1250, 2500),
+    ("HRC000000000208", "HR PLATE 12X1250X2500XE250", "E250", 12, 1250, 2500),
+    ("HRC000000000209", "HR PLATE 16X1250X2500XE250", "E250", 16, 1250, 2500),
+    ("HRC000000000210", "HR PLATE 20X1250X2500XE250", "E250", 20, 1250, 2500),
+    ("HRC000000000211", "HR Plate 25X1250X2500XE250", "E250", 25, 1250, 2500),
+    ("HRC000000000212", "HR PLATE 16X1500XCTLXE350", "E350", 16, 1500, 0),
+    ("HRC000000000213", "HR PLATE 20X1500X12600XE350", "E350", 20, 1500, 12600),
+    ("HRC000000000214", "HR PLATE 20X2000X12500XE350", "E350", 20, 2000, 12500),
+    ("HRC000000000215", "HR PLATE 16X1500X6300XE350", "E350", 16, 1500, 6300),
     ("OTH000000000218", "MS  SCRAP", "", 0, 0, 0),
     ("ENDCUT", "DIFFECTIVE & SCRAP (HR/CHEQ)", "", 0, 0, 0),
 ]
@@ -64,9 +88,62 @@ def _seed_batches():
         cust=("BSC00418", "WHEELS INDIA LIMITED"))
     add("HRC000000000031", "JW-011997-C", "11", "11-A-SHED-A1", 8.551, 62950.0, "2619625 / NF077738", "E250", 10, 1250,
         6300)
+    # coils for the sample sales orders
+    add("HR000000000140", "JW-012340", "38", "38-A-SHED-A1", 18.420, 63400.0, "2620105 / NF078110", "E250", 5.8, 1250,
+        heat="H41302", tc="TC/SAIL/88402")
+    add("HR000000000141", "JW-012344", "38", "38-A-SHED-A3-A4", 21.050, 63350.0, "2620121 / NF078126", "E250", 7.8,
+        1250, heat="H41310", tc="TC/SAIL/88410")
+    add("HR000000000142", "JW-012338", "38", "38-B-SHED-B2", 16.880, 63600.0, "2620098 / NF078101", "E250", 4.8, 1250,
+        heat="H41299", tc="TC/SAIL/88399")
+    add("HR000000000143", "JW-012350", "38", "38-A-SHED-A1", 14.210, 64100.0, "2620140 / NF078150", "E250", 3, 1500,
+        heat="H41320", tc="TC/SAIL/88420")
+    add("HR000000000144", "JW-012352", "38", "38-B-SHED-B2", 23.400, 63500.0, "2620144 / NF078155", "E250", 5, 1500,
+        heat="H41322", tc="TC/SAIL/88422")
+    add("HR000000000145", "JW-012355", "38", "38-A-SHED-A3-A4", 19.950, 63200.0, "2620150 / NF078160", "E250", 8, 1250,
+        heat="H41325", tc="TC/SAIL/88425")
+    add("HR000000000146", "JW-012358", "38", "38-A-SHED-A1", 22.600, 63150.0, "2620155 / NF078166", "E250", 12, 1250,
+        heat="H41327", tc="TC/SAIL/88427")
+    add("HR000000000147", "JW-012361", "38", "38-B-SHED-B2", 24.300, 70100.0, "2620160 / NF078170", "E350", 16, 1500,
+        heat="H41330", tc="TC/SAIL/88430")
+    add("HR000000000147", "JW-012362", "38", "38-B-SHED-B2", 25.150, 70100.0, "2620161 / NF078171", "E350", 16, 1500,
+        heat="H41331", tc="TC/SAIL/88431")
     for x in b:
         x["mother_coil"] = x.get("mother_coil") or ""
     return b
+
+
+SEED_VER = 2   # bump when sample coils are added, so a saved demo stock picks them up
+
+
+def _so(entry, num, date, code, name, lines):
+    return [{"entry": entry, "num": num, "date": date, "card_code": code, "card_name": name, "line": i,
+             "item_code": it, "item_name": nm, "qty": q, "open_qty": q, "pcs": pcs, "length": l, "thick": t,
+             "width": w, "prod_req": "Y"} for i, (it, nm, q, pcs, t, w, l) in enumerate(lines)]
+
+
+SAMPLE_SO_LINES = (
+    _so(38529, 28529, "2026-12-21", "BSC00102", "ASHOK LEYLAND LIMITED",
+        [("HRC000000000203", "HR SHEET 4.8X1250X2500XE250", 2.355, 20, 4.8, 1250, 2500)])
+    + _so(38530, 28530, "2026-12-21", "BSC00102", "ASHOK LEYLAND LIMITED",
+          [("HRC000000000201", "HR PLATE 5.8X1250X2500XE250", 5.976, 42, 5.8, 1250, 2500)])
+    + _so(38531, 28531, "2026-12-21", "BSC00102", "ASHOK LEYLAND LIMITED",
+          [("HRC000000000202", "HR PLATE 7.8X1250X2500XE250", 2.296, 12, 7.8, 1250, 2500)])
+    + _so(38522, 28522, "2026-12-21", "BSC00377", "BHARKATH STEEL CORPORATION",
+          [("HRC000000000204", "HR SHEET 03X1500X2500XE250", 10.7, 120, 3, 1500, 2500),
+           ("HRC000000000205", "HR PLATE 05X1500XCTLXE250", 11.7, 65, 5, 1500, 3000),
+           ("HRC000000000206", "HR PLATE 08X1250X2500XE250", 2.0, 10, 8, 1250, 2500),
+           ("HRC000000000207", "HR PLATE 10X1250X2500XE250", 1.26, 5, 10, 1250, 2500),
+           ("HRC000000000208", "HR PLATE 12X1250X2500XE250", 0.95, 3, 12, 1250, 2500),
+           ("HRC000000000209", "HR PLATE 16X1250X2500XE250", 0.83, 2, 16, 1250, 2500),
+           ("HRC000000000210", "HR PLATE 20X1250X2500XE250", 1.0, 2, 20, 1250, 2500),
+           ("HRC000000000211", "HR Plate 25X1250X2500XE250", 0.64, 1, 25, 1250, 2500)])
+    + _so(38505, 28505, "2026-12-19", "BSC00519", "G D ENGINEERS AND CONTRACTORS PRIVATE LIMITED",
+          [("HRC000000000212", "HR PLATE 16X1500XCTLXE350", 40.9, 18, 16, 1500, 12000),
+           ("HRC000000000213", "HR PLATE 20X1500X12600XE350", 3.0, 1, 20, 1500, 12600),
+           ("HRC000000000214", "HR PLATE 20X2000X12500XE350", 7.9, 2, 20, 2000, 12500),
+           ("ANG000000000050", "VIZAG MS ANGLE 50X50X6MM", 1.17, 0, 0, 0, 0),
+           ("HRC000000000215", "HR PLATE 16X1500X6300XE350", 2.3, 2, 16, 1500, 6300)])
+)
 
 
 class MockSap:
@@ -171,7 +248,7 @@ class MockSap:
              "card_name": "KAVERI STRUCTURALS PVT LTD", "line": 0, "item_code": "HRC000000000143",
              "item_name": "HR PLATE 12X1500XCTL", "qty": 6.0, "open_qty": 6.0, "pcs": 24,
              "length": 2700, "thick": 12, "width": 1500, "prod_req": "Y"},
-        ]
+        ] + SAMPLE_SO_LINES
         q = (q or "").lower()
         return [r for r in rows if not q or q in str(r["num"]) or q in r["card_name"].lower()
                 or q in r["item_code"].lower() or q in r["item_name"].lower()][:limit]
@@ -306,6 +383,7 @@ class PersistentMock(MockSap):
     def _state(self):
         st = {f: getattr(self, f) for f in self.FIELDS}
         st["docs"] = st["docs"][-500:]   # enough for retry checks; keeps the row small
+        st["seed_ver"] = SEED_VER
         return st
 
     def refresh(self):
@@ -325,10 +403,20 @@ class PersistentMock(MockSap):
             if ver == self._ver:
                 return
             row = db.get(KeyValue, self.KEY)
+            st = json.loads(row.value)
             with self._lock:
-                for f, v in json.loads(row.value).items():
-                    setattr(self, f, v)
+                for f, v in st.items():
+                    if f in self.FIELDS:
+                        setattr(self, f, v)
                 self._ver = row.version
+            if st.get("seed_ver", 1) < SEED_VER:
+                have = {(x["item_code"], x["batch"]) for x in self.stock}
+                for x in _seed_batches():
+                    if (x["item_code"], x["batch"]) not in have:
+                        self._abs += 1
+                        x["abs_entry"] = self._abs
+                        self.stock.append(x)
+                self._save()
 
     def _save(self):
         import json

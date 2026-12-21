@@ -37,6 +37,21 @@ Rules built in:
   what to do if it fails.
 - Upgrading from PRD-01 keeps all data; new columns are added on start.
 
+## Work orders from a sales order PDF (PRD-04)
+
+Work orders -> **From sales order (PDF)** (or *Upload sales order* in the menu). Drop one or more SO PDFs:
+
+- The SAP print is read directly (SO no., date, PO, executive, bill-to / ship-to with GSTIN, every line with
+  size, grade, cut length, material no., tons and pieces). Scans and phone photos are read by Claude when
+  `ANTHROPIC_API_KEY` is set (optional `ANTHROPIC_MODEL`); without it, upload the PDF printed from SAP.
+- Lines that need cutting are grouped by coil size (thickness x width x grade) into **draft** work orders
+  (Make to Order, status Planning): coil picked from SAP stock (smallest that covers the order; if one coil is
+  not enough the pieces are shared over several coils, one draft each), SAP sales order line linked, output
+  items matched by name, pieces and tons from the SO, SO file attached, PO / ship-to / material no. in remarks.
+- Trading lines (angles, channels...) are listed as not needing a work order.
+- Each draft shows what to check. Open it, correct anything, **Save**, then **Print job card**.
+- Uploading the same SO again makes nothing new unless "make new drafts" is ticked.
+
 ## Online demo on Vercel + Neon (PRD-03)
 
 The same code also runs on Vercel with a Neon Postgres database, in demo mode (sample SAP data), so

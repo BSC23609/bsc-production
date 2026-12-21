@@ -117,3 +117,15 @@ table.edit input,table.edit select{padding:6px 7px;font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
 .kpis .kpi span{display:block;color:var(--muted);font-size:12px}.kpis .kpi b{font-size:24px;font-weight:800;color:var(--blue-ink)}.kpis .kpi small{margin-left:4px;color:var(--muted)}
 table.t tr.tot td{background:#f3f6fa;font-weight:600}
+.drop{display:block;border:2px dashed #b9c7d8;border-radius:12px;padding:26px;text-align:center;background:#f7f9fc;cursor:pointer;color:var(--muted)}
+.drop input{display:block;margin:0 auto 10px}
+.drop b{color:var(--blue)}
+.sogrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 14px}
+.sogrid div{background:#f7f9fc;border-radius:8px;padding:8px 10px}
+.sogrid span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.sogrid small{display:block;color:var(--muted)}
+.draft{border:1px solid #dfe6ee;border-radius:10px;padding:12px 14px;margin-top:12px}
+.drow{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap}
+.dno{font-size:17px;font-weight:800;color:var(--blue-ink)}
+.checks{margin:8px 0 0;padding-left:18px;color:#92400e;font-size:13px}
+.bad-t{color:#b91c1c;font-weight:600}

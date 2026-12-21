@@ -158,6 +158,13 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
                                                                                    "thick", "width", "length", "qty")}
                                                        for o in b.outputs]} for b in boms}
     data = _wo_json(wo)
+    if wo and wo.input_batch:   # show the coil's real balance, not the planned quantity
+        try:
+            b = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs)
+            if b:
+                data["input"]["on_hand"] = b["on_hand"]
+        except Exception:
+            pass
     # second-stage (SFG -> FG) shortcut: /wo/new?from_batch=..&item=..&whs=..&root=..
     qp = request.query_params
     if not wo and qp.get("from_batch"):
@@ -225,6 +232,139 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
     db.commit()
     flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
     return back(f"/wo/{wo.id}")
+
+
+# ====================================================================== work orders from a sales order PDF
+SO_FILE_MAX = 15 * 1024 * 1024
+
+
+@router.get("/wo/from-so")
+def wo_from_so_form(request: Request, user=Depends(need("plan"))):
+    return render(request, "wo_from_so.html", user, results=None)
+
+
+def _save_so_file(db, wo_id: int, data: bytes, filename: str, username: str):
+    try:
+        folder = Path(settings.attachments_dir) / "WO" / str(wo_id)
+        folder.mkdir(parents=True, exist_ok=True)
+        name = SAFE.sub("_", os.path.basename(filename or "sales_order.pdf"))[:150]
+        stored = folder / f"{uuid.uuid4().hex[:8]}_{name}"
+        stored.write_bytes(data)
+        db.add(Attachment(doc_type="WO", doc_id=wo_id, filename=name, stored_as=str(stored), uploaded_by=username))
+    except OSError:
+        pass  # the drafts matter more than the copy of the file
+
+
+def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> WorkOrder:
+    coil = g["coil"]
+    first_sl = next((ln["sap_line"] for ln in g["lines"] if ln.get("sap_line")), None)
+    wo = WorkOrder(doc_no=next_no(db, "WO"), wo_type="MTO", status="Planning", plant=settings.plant,
+                   created_by=user.username, input_item="", input_batch="", input_whs="")
+    if coil:
+        wo.input_item, wo.input_item_name = coil["item_code"], (coil.get("item_name") or "")[:200]
+        wo.input_batch, wo.input_batch_abs, wo.input_whs = coil["batch"], coil.get("abs_entry") or 0, coil["whs"]
+        try:
+            bins = sap.batch_bins(coil.get("abs_entry") or 0, coil["whs"])
+        except Exception:
+            bins = []
+        if bins:
+            b = max(bins, key=lambda x: x.get("qty") or 0)
+            wo.input_bin_abs, wo.input_bin_code = b["abs"], b["code"]
+        wo.coil_no, wo.mother_coil = (coil.get("coil_no") or "")[:100], (coil.get("mother_coil") or "")[:60]
+        wo.heat_no, wo.tc_no = (coil.get("heat_no") or "")[:60], (coil.get("tc_no") or "")[:100]
+    wo.grade, wo.thick, wo.width = g["grade"], g["thick"], g["width"]
+    wo.planned_qty = r3(g["need"])
+    wo.process_type_id = ctl_id
+    if first_sl:
+        wo.so_entry, wo.so_num, wo.so_line = first_sl["entry"], first_sl["num"], first_sl["line"]
+        wo.card_code, wo.card_name = first_sl["card_code"][:30], first_sl["card_name"][:120]
+    else:
+        wo.so_num, wo.card_name = so["so_num"], so["bill_to"][:120]
+    mats = ", ".join(sorted({ln["material_no"] for ln in g["lines"] if ln.get("material_no")}))
+    bits = [f"From {so['so_ref']}", f"PO {so['po_no']}" if so["po_no"] else "",
+            f"Exec {so['executive']}" if so["executive"] else "",
+            f"Ship to {so['ship_to']}" if so["ship_to"] and so["ship_to"] != so["bill_to"] else "",
+            f"Material No {mats}" if mats else "",
+            "SO lines " + ", ".join(str(ln["sno"]) for ln in g["lines"])]
+    wo.remarks = " · ".join(b for b in bits if b)[:500]
+    db.add(wo)
+    for i, ln in enumerate(g["lines"], start=1):
+        it = ln.get("item") or {}
+        wo.outputs.append(WoOutput(line_no=i, item_code=it.get("code", ""), item_name=(it.get("name") or ln["description"])[:200],
+                                   grade=ln["grade"], thick=ln["thick"], width=ln["width"], length=ln["length"],
+                                   planned_pcs=ln["pcs"], planned_qty=r3(ln["qty"]),
+                                   out_whs=settings.default_output_whs))
+    if ctl_id:
+        wo.stages.append(WoStage(process_type_id=ctl_id, priority=1))
+    return wo
+
+
+@router.post("/wo/from-so")
+async def wo_from_so(request: Request, files: list[UploadFile] = File(...),
+                     user=Depends(need("plan")), db: Session = Depends(get_db)):
+    from starlette.concurrency import run_in_threadpool
+
+    from ..so_import import SoReadError, plan_drafts, read_document
+    form = await request.form()
+    again = form.get("again") == "on"
+    sap = get_sap()
+    ctl = db.execute(select(ProcessType).where(ProcessType.code == "CTL")).scalar_one_or_none()
+    results = []
+    for up in files[:10]:
+        data = await up.read()
+        res = {"file": up.filename, "error": "", "so": None, "drafts": [], "skipped": [], "existing": [],
+               "how": ""}
+        results.append(res)
+        if not data:
+            res["error"] = "Empty file."
+            continue
+        if len(data) > SO_FILE_MAX:
+            res["error"] = "File is over 15 MB."
+            continue
+        try:
+            so, how = await run_in_threadpool(read_document, data, up.filename or "")
+        except SoReadError as e:
+            res["error"] = str(e)
+            continue
+        res["so"], res["how"] = so, how
+        existing = []
+        if so["so_num"]:
+            existing = db.execute(select(WorkOrder).where(WorkOrder.remarks.like(f"From {so['so_ref']}%"),
+                                                          WorkOrder.status != "Cancelled")).scalars().all()
+        if existing and not again:
+            res["existing"] = existing
+            continue
+        plan = plan_drafts(sap, so, settings.density, settings.weight_warn_pct)
+        res["skipped"] = plan["skipped"]
+        res["sap_found"] = plan["sap_found"]
+        for g in plan["groups"]:
+            wo = _draft_from_group(db, sap, so, g, user, ctl.id if ctl else None)
+            db.flush()
+            _save_so_file(db, wo.id, data, up.filename or "sales_order.pdf", user.username)
+            audit(db, user.username, "CREATE_FROM_SO", "WO", wo.id, f"{so['so_ref']} ({how})")
+            checks = []
+            if not g["coil"] and g.get("split"):
+                checks.append("Stock coils do not cover these pieces: pick another coil when it arrives.")
+            elif not g["coil"]:
+                checks.append(f"No {g['thick']:g} x {g['width']:g} {g['grade']} coil in stock: pick the input coil.")
+            elif g["coil_short"]:
+                checks.append(f"Picked coil has {g['coil_short']:.3f} t less than needed: plan a second coil.")
+            if g.get("split"):
+                checks.append("The order needs more than one coil, so it was shared over several drafts (one per coil). "
+                              "Check the pieces on each.")
+            elif g["coil_count"] > 1:
+                checks.append(f"{g['coil_count']} matching coils in stock; the smallest that covers the order was picked.")
+            for ln in g["lines"]:
+                if not ln.get("item"):
+                    checks.append(f"SO line {ln['sno']}: no SAP item named \"{ln['description']}\"; pick the output item.")
+                if ln.get("warn"):
+                    checks.append(f"SO line {ln['sno']}: {ln['warn']}.")
+            if not wo.so_entry:
+                checks.append("SAP sales order not found: link it before release.")
+            checks.append("Pick the output bin for each line.")
+            res["drafts"].append({"wo": wo, "group": g, "checks": checks})
+        db.commit()
+    return render(request, "wo_from_so.html", user, results=results)
 
 
 @router.get("/wo/{wid}")

@@ -7,7 +7,7 @@
     <select name="type" style="width:170px"><option value="">All types</option>{% for k, v in WO_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if type == k }}>{{ v }}</option>{% endfor %}</select>
     <button class="btn sec">Filter</button>
   </form>
-  {% if can('plan') %}<a class="btn" href="/wo/new">+ New work order</a>{% endif %}
+  {% if can('plan') %}<a class="btn sec" href="/wo/from-so">From sales order (PDF)</a> <a class="btn" href="/wo/new">+ New work order</a>{% endif %}
 </div>
 <div class="card tbl-wrap">
 <table class="t"><tr><th>WO</th><th>Type</th><th>Input batch</th><th>Item</th><th>Customer / vendor</th><th class="n">Planned t</th><th class="n">Done t</th><th>Status</th><th>Created</th></tr>
