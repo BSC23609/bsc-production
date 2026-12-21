@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% from "_macros.html" import attachments %}
+{% block content %}
+<div class="head">
+  <div><h1>{{ wo.doc_no }} <span class="st {{ STATUS_CLASS[wo.status] }}">{{ wo.status }}</span></h1>
+    <div class="muted">{{ WO_TYPES[wo.wo_type] }} &middot; created by {{ wo.created_by }} {{ wo.created_at|dt }}
+      {% if root %}&middot; second stage of <a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>{% endif %}</div></div>
+  <span class="sp"></span>
+  <div class="actions">
+  <a class="btn sec" href="/wo/{{ wo.id }}/card" target="_blank">Print job card</a>
+  {% if wo.status == 'Planning' and can('plan') %}
+    <a class="btn sec" href="/wo/{{ wo.id }}/edit">Edit</a>
+    <form method="post" action="/wo/{{ wo.id }}/release" class="inline"><button class="btn">Release</button></form>
+  {% endif %}
+  {% if wo.status in ('Released', 'In Production') %}
+    {% if wo.wo_type == 'JOB' and can('issue') %}<a class="btn sec" href="/indent/new?wo={{ wo.id }}">Material indent</a>{% endif %}
+    {% if can('issue') %}<a class="btn sec" href="/issue/new?wo={{ wo.id }}">Material issue</a>{% endif %}
+    {% if can('wip') %}<form method="post" action="/wip/new?wo={{ wo.id }}" class="inline"><button class="btn ok">+ Enter production (WIP)</button></form>{% endif %}
+    {% if can('plan') %}<form method="post" action="/wo/{{ wo.id }}/close" class="inline" onsubmit="return confirm('Close this work order?')"><button class="btn sec">Close</button></form>{% endif %}
+  {% endif %}
+  {% if wo.status in ('Planning', 'Released') and can('plan') %}
+    <form method="post" action="/wo/{{ wo.id }}/cancel" class="inline" onsubmit="return confirm('Cancel this work order?')"><button class="btn danger">Cancel WO</button></form>
+  {% endif %}
+  </div>
+</div>
+
+<div class="grid g4">
+  <div class="kpi"><div class="v">{{ wo.planned_qty|qty }}</div><div class="l">Planned input (t)</div></div>
+  <div class="kpi"><div class="v">{{ wo.good_qty|qty }}</div><div class="l">Good output (t)</div></div>
+  <div class="kpi"><div class="v">{{ (wo.defective_qty + wo.scrap_qty)|qty }}</div><div class="l">Defective + scrap (t)</div></div>
+  <div class="kpi"><div class="v">{{ (wo.planned_qty - wo.completed_qty)|qty if wo.planned_qty > wo.completed_qty else '0.000' }}</div>
+    <div class="l">Balance to produce (t){% if wo.completed_qty > wo.planned_qty %} &middot; excess {{ (wo.completed_qty - wo.planned_qty)|qty }}{% endif %}</div></div>
+</div>
+<div style="height:16px"></div>
+<div class="grid g2">
+<div class="card"><h2>Input batch</h2>
+  <dl class="kv">
+    <dt>Batch</dt><dd>{{ wo.input_batch }}</dd>
+    <dt>Item</dt><dd>{{ wo.input_item }} {{ wo.input_item_name }}</dd>
+    <dt>Location</dt><dd>Whs {{ wo.input_whs }} {{ wo.input_bin_code }}</dd>
+    <dt>Coil / heat / TC</dt><dd>{{ wo.coil_no or '-' }} / {{ wo.heat_no or '-' }} / {{ wo.tc_no or '-' }}</dd>
+    <dt>Grade / size</dt><dd>{{ wo.grade }} {{ wo.thick|n }} x {{ wo.width|n }}</dd>
+    <dt>SAP stock now</dt><dd>{% if stock %}{{ stock.on_hand|qty }} t @ Rs {{ stock.price|amt }}/t{% else %}<span class="muted">not available</span>{% endif %}</dd>
+  </dl>
+</div>
+<div class="card"><h2>Plan</h2>
+  <dl class="kv">
+    <dt>Process</dt><dd>{{ wo.process_type.name if wo.process_type else '-' }}</dd>
+    <dt>Machine / operator</dt><dd>{{ wo.machine.name if wo.machine else '-' }} / {{ wo.operator.name if wo.operator else '-' }}</dd>
+    <dt>Stages</dt><dd>{% for s in wo.stages %}{{ s.priority }}. {{ s.process_type.name }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</dd>
+    {% if wo.card_code %}<dt>{{ 'Vendor' if wo.wo_type == 'SUB' else 'Customer' }}</dt><dd>{{ wo.card_code }} {{ wo.card_name }}</dd>{% endif %}
+    {% if wo.so_entry %}<dt>Sales order</dt><dd>SO {{ wo.so_num }} line {{ wo.so_line }}</dd>{% endif %}
+    <dt>Remarks</dt><dd>{{ wo.remarks or '-' }}</dd>
+  </dl>
+</div>
+</div>
+
+<div class="card tbl-wrap"><h2>Planned output</h2>
+<table class="t"><tr><th>#</th><th>Item</th><th>Size</th><th class="n">Planned pcs</th><th class="n">Planned t</th><th class="n">Done pcs</th><th class="n">Done t</th><th>To</th></tr>
+{% for o in wo.outputs %}<tr><td>{{ o.line_no }}</td><td>{{ o.item_code }}<div class="small muted">{{ o.item_name }}</div></td>
+  <td>{{ o.grade }} {{ o.thick|n }} x {{ o.width|n }} x {{ o.length|n or 'CTL' }}</td><td class="n">{{ o.planned_pcs|int if o.planned_pcs }}</td>
+  <td class="n">{{ o.planned_qty|qty }}</td><td class="n">{{ o.done_pcs|int if o.done_pcs }}</td><td class="n">{{ o.done_qty|qty }}</td>
+  <td>{{ o.out_whs }} {{ o.out_bin_code }}</td></tr>{% endfor %}
+</table></div>
+
+<div class="card tbl-wrap"><h2>Production entries (WIP)</h2>
+<table class="t"><tr><th>WIP</th><th>Date</th><th class="n">Consumed t</th><th class="n">Rs/t</th><th>Goods Issue</th><th>Goods Receipt</th><th>Status</th><th></th></tr>
+{% for w in wips %}<tr><td><a href="/wip/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wip_date|dt }}</td><td class="n">{{ w.input_qty|qty }}</td>
+  <td class="n">{{ w.price|amt }}</td><td>{{ w.gi_num or '' }}</td><td>{{ w.gr_num or '' }}</td>
+  <td><span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status }}</span></td>
+  <td>{% if w.status == 'Posted' and can('plan') %}{% for o in w.outputs if o.kind == 'good' %}
+      <a class="small" href="/wo/new?from_batch={{ o.batch_no }}&item={{ o.item_code }}&whs={{ o.out_whs }}&root={{ wo.id }}" title="Use as input for the next stage (SFG to FG)">Next stage: {{ o.batch_no }}</a><br>{% endfor %}{% endif %}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No production entered yet.</td></tr>{% endfor %}
+</table></div>
+
+{% if issues or indents %}
+<div class="card tbl-wrap"><h2>Material indent and issue</h2>
+<table class="t"><tr><th>Doc</th><th>Batch</th><th>From</th><th>To</th><th class="n">Qty t</th><th>SAP doc</th><th>Status</th></tr>
+{% for d in indents %}<tr><td>{{ d.doc_no }} <span class="small muted">indent</span></td><td>{{ d.batch }}</td><td>{{ d.from_whs }}</td><td>{{ d.to_whs }}</td>
+  <td class="n">{{ d.qty|qty }}</td><td>{{ ('Transfer Request ' ~ d.sap_num) if d.sap_num }}</td><td><span class="st {{ STATUS_CLASS.get(d.status,'s-grey') }}">{{ d.status }}</span></td></tr>{% endfor %}
+{% for d in issues %}<tr><td>{{ d.doc_no }} <span class="small muted">issue</span></td><td>{{ d.batch }}</td><td>{{ d.from_whs }} {{ d.from_bin_code }}</td><td>{{ d.to_whs }} {{ d.to_bin_code }}</td>
+  <td class="n">{{ d.qty|qty }}</td><td>{{ ('Transfer ' ~ d.sap_num) if d.sap_num else ('reservation only' if d.status == 'Reserved') }}</td><td><span class="st {{ STATUS_CLASS.get(d.status,'s-grey') }}">{{ d.status }}</span></td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% if children %}<div class="card"><h2>Next-stage work orders</h2>{% for c in children %}<a href="/wo/{{ c.id }}">{{ c.doc_no }}</a> ({{ c.input_batch }}, {{ c.status }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+{{ attachments('WO', wo.id, files) }}
+{% endblock %}

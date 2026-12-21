@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Stock in SAP</h1><div class="muted">Batch stock read live from SAP. Search by batch, coil, item or mother coil.</div></div><span class="sp"></span>
+  <form class="actions"><input name="q" value="{{ q }}" placeholder="Batch, coil no. or item" style="width:230px" autofocus>
+    <select name="whs" style="width:220px"><option value="">All warehouses</option>
+    {% for w in whss %}<option value="{{ w.code }}" {{ 'selected' if whs == w.code }}>{{ w.code }} · {{ w.name }}</option>{% endfor %}</select>
+    <button class="btn">Search</button></form></div>
+{% if err %}<div class="flash err">Could not read SAP: {{ err }}</div>{% endif %}
+{% if not q and not whs %}<div class="card"><p class="muted">Type a batch or coil number, or pick a warehouse.</p></div>
+{% else %}
+<div class="card tbl-wrap">
+<table class="t"><tr><th>Batch</th><th>Item</th><th>Whs</th><th>Coil no.</th><th>Mother coil</th><th>Grade</th><th class="n">T × W × L</th><th class="n">On hand t</th><th class="n">Price / t</th><th>Customer</th></tr>
+{% for r in rows %}<tr><td><b>{{ r.batch }}</b></td><td>{{ r.item_code }}<div class="small muted">{{ r.item_name }}</div></td><td>{{ r.whs }}</td>
+  <td>{{ r.coil_no }}</td><td>{{ r.mother_coil }}</td><td>{{ r.grade }}</td>
+  <td class="n">{{ r.thick|n }} × {{ r.width|n }}{% if r.length %} × {{ r.length|n }}{% endif %}</td>
+  <td class="n">{{ r.on_hand|qty }}</td><td class="n">{{ r.price|amt }}</td><td class="small">{{ r.cust_name }}</td></tr>
+{% else %}<tr><td colspan="10" class="muted">Nothing in stock matches.</td></tr>{% endfor %}
+{% if rows %}<tr class="tot"><td colspan="7">{{ rows|length }} batch{{ '' if rows|length == 1 else 'es' }}{% if rows|length >= 300 %} (first 300 shown, narrow the search){% endif %}</td>
+  <td class="n"><b>{{ total|qty }}</b></td><td class="n" colspan="2">Value {{ value|amt }}</td></tr>{% endif %}
+</table></div>
+{% endif %}
+{% endblock %}

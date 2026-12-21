@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% from "_macros.html" import item_cell, batch_picker %}
+{% block content %}
+<div class="head"><div><h1>{{ wo.doc_no if wo else 'New work order' }}</h1><div class="muted">Saved as Planning. Release locks the plan.</div></div></div>
+<form method="post" action="/wo/save" x-data='woForm({{ data|tojson }}, {{ bom_json|tojson }})' x-init="init()">
+{% if wo %}<input type="hidden" name="id" value="{{ wo.id }}">{% endif %}
+<input type="hidden" name="root_wo_id" value="{{ data.root_wo_id or (wo.root_wo_id if wo else '') or '' }}">
+
+<div class="card">
+  <h2>Production type and plan</h2>
+  <div class="grid g4">
+    <div><label class="req">Production type</label>
+      <select name="wo_type" x-model="t">{% for k, v in WO_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div><label>BOM</label>
+      <select name="bom_id" x-model="bom_id" @change="applyBom()"><option value="">- none -</option>
+        {% for b in boms %}<option value="{{ b.id }}">{{ b.doc_no }} {{ b.name }}</option>{% endfor %}</select></div>
+    <div><label>Process type</label><select name="process_type_id"><option value="">-</option>
+      {% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if wo and wo.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div><label>Priority</label><input name="priority" inputmode="numeric" value="{{ wo.priority if wo else 1 }}"></div>
+    <div><label>Machine</label><select name="machine_id"><option value="">-</option>
+      {% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if wo and wo.machine_id == m.id }}>{{ m.code }} - {{ m.name }}</option>{% endfor %}</select></div>
+    <div><label>Operator</label><select name="operator_id"><option value="">-</option>
+      {% for o in operators %}<option value="{{ o.id }}" {{ 'selected' if wo and wo.operator_id == o.id }}>{{ o.code }} - {{ o.name }}</option>{% endfor %}</select></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Input coil / batch (from SAP)</h2>
+  <div class="grid g4" x-data="{whs: (input && input.whs) || '38'}">
+    <div><label>Search in warehouse</label>
+      <select x-model="whs"><template x-for="w in whsList"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===whs"></option></template></select></div>
+    <div style="grid-column:span 3"><label class="req">Batch</label>
+      {{ batch_picker("chooseBatch(b)", "whs") }}</div>
+  </div>
+  <template x-if="input">
+    <div style="margin-top:12px" class="note">
+      <b x-text="input.batch"></b> &middot; <span x-text="input.item_code"></span> <span x-text="input.item_name"></span><br>
+      <span x-text="`Warehouse ${input.whs} | stock ${fmt3(input.on_hand)} t | coil ${input.coil_no || '-'} | heat ${input.heat_no || '-'} | TC ${input.tc_no || '-'} | ${input.grade} ${input.thick} x ${input.width}`"></span>
+      <span x-show="input.price" x-text="` | Rs ${Number(input.price).toLocaleString('en-IN')}/t`"></span>
+    </div>
+  </template>
+  <div class="grid g4" style="margin-top:12px" x-show="input">
+    <div><label>Bin</label><select name="input_bin_abs" x-model="bin_abs" @change="pickBin()"><option value="0">-</option>
+      <template x-for="b in srcBins"><option :value="b.abs" x-text="`${b.code} (${fmt3(b.qty)} t)`" :selected="b.abs==bin_abs"></option></template></select></div>
+    <div><label>Planned input qty (t)</label><input name="planned_qty" x-model="planned_qty" inputmode="decimal"></div>
+  </div>
+  <template x-if="input"><div>
+    <input type="hidden" name="input_item" :value="input.item_code"><input type="hidden" name="input_item_name" :value="input.item_name">
+    <input type="hidden" name="input_batch" :value="input.batch"><input type="hidden" name="input_batch_abs" :value="input.abs_entry">
+    <input type="hidden" name="input_whs" :value="input.whs"><input type="hidden" name="input_bin_code" :value="bin_code">
+    <input type="hidden" name="coil_no" :value="input.coil_no"><input type="hidden" name="mother_coil" :value="input.mother_coil">
+    <input type="hidden" name="heat_no" :value="input.heat_no"><input type="hidden" name="tc_no" :value="input.tc_no">
+    <input type="hidden" name="grade" :value="input.grade"><input type="hidden" name="thick" :value="input.thick">
+    <input type="hidden" name="width" :value="input.width">
+  </div></template>
+</div>
+
+<div class="card" x-show="t !== 'MTS'">
+  <h2 x-text="t === 'MTO' ? 'Sales order line' : (t === 'SUB' ? 'Subcontractor' : 'Job work customer')"></h2>
+  <div x-show="t === 'MTO'" class="picker" x-data="lookup('so-lines')" @click.outside="open=false">
+    <label class="req">Search open sales order lines (SO no., customer, item)</label>
+    <input x-model="q" @input="search()" @focus="search()" autocomplete="off">
+    <div class="pop" x-show="open && results.length"><template x-for="s in results"><div class="row" @click="chooseSo(s); open=false">
+      <b x-text="`SO ${s.num} / line ${s.line}`"></b> &middot; <span x-text="s.card_name"></span><br>
+      <span class="small muted" x-text="`${s.item_code} ${s.item_name} | open ${fmt3(s.open_qty)} t | ${s.pcs || ''} pcs | L ${s.length || '-'}`"></span></div></template></div>
+    <template x-if="so"><div class="note" style="margin-top:8px" x-text="`SO ${so.num} line ${so.line} - ${so.card_name}`"></div></template>
+  </div>
+  <div x-show="t !== 'MTO'" class="picker" x-data="lookup('partners', () => ({type: t === 'SUB' ? 'S' : 'C'}))" @click.outside="open=false">
+    <label class="req">Search business partner</label>
+    <input x-model="q" @input="search()" autocomplete="off" :placeholder="card_name || 'Name or code'">
+    <div class="pop" x-show="open && results.length"><template x-for="r in results"><div class="row" @click="card_code=r.code; card_name=r.name; open=false">
+      <b x-text="r.code"></b> <span x-text="r.name"></span></div></template></div>
+    <div class="note" style="margin-top:8px" x-show="card_code" x-text="`${card_code} - ${card_name}`"></div>
+  </div>
+  <input type="hidden" name="card_code" :value="card_code"><input type="hidden" name="card_name" :value="card_name">
+  <input type="hidden" name="so_entry" :value="so ? so.entry : ''"><input type="hidden" name="so_num" :value="so ? so.num : ''">
+  <input type="hidden" name="so_line" :value="so ? so.line : -1">
+</div>
+
+<div class="card">
+  <h2>Stages (in priority order)</h2>
+  <div class="grid g4">
+  {% for p in process_types %}{% set i = loop.index0 %}
+    <div class="chk"><input type="checkbox" name="stage[{{ i }}][on]" :checked="stageOn[{{ p.id }}] !== undefined">
+      <input type="hidden" name="stage[{{ i }}][process_type_id]" value="{{ p.id }}">
+      <span style="flex:1">{{ p.name }}</span>
+      <input name="stage[{{ i }}][priority]" inputmode="numeric" style="width:56px" placeholder="#" :value="stageOn[{{ p.id }}] || ''"></div>
+  {% endfor %}
+  </div>
+</div>
+
+<div class="card tbl-wrap">
+  <h2>Planned output</h2>
+  <table class="t edit"><tr><th>#</th><th>Output item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Pcs</th><th class="n">Est. t</th><th>Planned t</th><th>Whs</th><th>Bin</th><th></th></tr>
+  <template x-for="(row, i) in outputs" :key="i"><tr>
+    <td x-text="i+1"></td>
+    {{ item_cell('out') }}
+    <td><input :name="`out[${i}][grade]`" x-model="row.grade" style="width:80px"></td>
+    <td><input :name="`out[${i}][thick]`" x-model="row.thick" inputmode="decimal" style="width:64px"></td>
+    <td><input :name="`out[${i}][width]`" x-model="row.width" inputmode="decimal" style="width:72px"></td>
+    <td><input :name="`out[${i}][length]`" x-model="row.length" inputmode="decimal" style="width:72px"></td>
+    <td><input :name="`out[${i}][planned_pcs]`" x-model="row.planned_pcs" inputmode="numeric" style="width:60px"></td>
+    <td class="n" x-text="fmt3(est(row))"></td>
+    <td><input :name="`out[${i}][planned_qty]`" x-model="row.planned_qty" inputmode="decimal" style="width:76px" :placeholder="fmt3(est(row))"></td>
+    <td><input :name="`out[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:50px"></td>
+    <td><select :name="`out[${i}][out_bin_abs]`" x-model="row.out_bin_abs" @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''" style="width:150px">
+        <option value="0">-</option><template x-for="b in (binLists[row.out_whs] || [])"><option :value="b.abs" x-text="b.code" :selected="b.abs==row.out_bin_abs"></option></template></select>
+        <input type="hidden" :name="`out[${i}][out_bin_code]`" :value="row.out_bin_code"></td>
+    <td><button type="button" class="btn danger sm" @click="outputs.splice(i,1)">x</button></td>
+  </tr></template>
+  <tfoot><tr><td colspan="7">Total planned</td><td></td><td class="n" x-text="fmt3(totalPlanned())"></td><td colspan="3"></td></tr></tfoot>
+  </table>
+  <div style="height:8px"></div><button type="button" class="btn sec sm" @click="addOut()">+ Add output</button>
+  <span class="small muted">&nbsp; Est. t = thick x width x length x {{ settings.density }} x pcs / 1,000,000,000</span>
+</div>
+
+<div class="card"><label>Remarks</label><input name="remarks" value="{{ wo.remarks if wo else '' }}"></div>
+<div class="actions"><button class="btn">Save work order</button><a class="btn sec" href="{{ '/wo/%d' % wo.id if wo else '/wo' }}">Back</a></div>
+</form>
+{% endblock %}

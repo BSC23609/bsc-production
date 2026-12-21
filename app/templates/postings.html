@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>SAP posting log</h1><div class="muted">Every call this app made to SAP, with what was sent and what came back.</div></div>
+  <span class="sp"></span>
+  <form class="actions"><select name="status" onchange="this.form.submit()" style="width:180px">
+    <option value="">All statuses</option>{% for s in ['Posted','Failed','Uncertain','Pending'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+  </select></form>
+</div>
+<div class="card tbl-wrap">
+<table class="t"><tr><th>#</th><th>Document</th><th>SAP documents</th><th>Status</th><th>Tries</th><th>By</th><th>Last update</th><th>Error</th></tr>
+{% for p in rows %}<tr>
+  <td><a href="/postings/{{ p.id }}">{{ p.id }}</a></td><td>{{ p.doc_type }} {{ p.doc_no }}</td><td class="small">{{ p.kinds }}</td>
+  <td><span class="st {{ STATUS_CLASS[p.status] }}">{{ p.status }}</span></td><td>{{ p.attempts }}</td><td>{{ p.created_by }}</td>
+  <td class="small">{{ p.updated_at|dt }}</td><td class="small">{{ p.error[:120] }}</td></tr>
+{% else %}<tr><td colspan="8" class="muted">No postings yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

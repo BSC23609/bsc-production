@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>WIP / work order completion</h1><div class="muted">Start a new entry from a released work order.</div></div><span class="sp"></span>
+  <form class="actions"><input name="q" value="{{ q }}" placeholder="WIP no. or batch" style="width:200px">
+    <select name="status" style="width:150px"><option value="">All statuses</option>{% for s in ['Draft','Posted','Failed','Uncertain','Cancelled'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select>
+    <button class="btn sec">Filter</button></form></div>
+<div class="card tbl-wrap">
+<table class="t"><tr><th>WIP</th><th>Date</th><th>Work order</th><th>Input batch</th><th class="n">Consumed t</th><th class="n">Good t</th><th>GI</th><th>GR</th><th>Status</th></tr>
+{% for w in rows %}<tr><td><a href="/wip/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wip_date|dt }}</td><td><a href="/wo/{{ w.wo_id }}">{{ w.wo.doc_no }}</a></td>
+  <td>{{ w.input_batch }}</td><td class="n">{{ w.input_qty|qty }}</td>
+  <td class="n">{{ (w.outputs|selectattr('kind','equalto','good')|sum(attribute='qty'))|qty }}</td>
+  <td>{{ w.gi_num or '' }}</td><td>{{ w.gr_num or '' }}</td><td><span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status }}</span></td></tr>
+{% else %}<tr><td colspan="9" class="muted">No entries.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

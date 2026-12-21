@@ -1,0 +1,66 @@
+"""JSON lookups for the screens (batch pickers, items, bins, sales orders). Read-only."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+
+from ..calc import line_weight, piece_weight, r3
+from ..config import settings
+from ..sap import get_sap
+from ..security import current_user
+
+router = APIRouter(prefix="/api")
+
+
+def _safe(fn):
+    try:
+        return JSONResponse(fn())
+    except Exception as e:
+        return JSONResponse({"error": f"SAP lookup failed: {e}"}, status_code=502)
+
+
+@router.get("/warehouses")
+def warehouses(user=Depends(current_user)):
+    return _safe(lambda: get_sap().warehouses())
+
+
+@router.get("/bins")
+def bins(whs: str, user=Depends(current_user)):
+    return _safe(lambda: get_sap().bins(whs))
+
+
+@router.get("/items")
+def items(q: str = "", user=Depends(current_user)):
+    return _safe(lambda: get_sap().items(q))
+
+
+@router.get("/batches")
+def batches(q: str = "", whs: str = "", item: str = "", user=Depends(current_user)):
+    return _safe(lambda: get_sap().batches(q, whs, item))
+
+
+@router.get("/batch")
+def batch(item: str, batch: str, whs: str = "", user=Depends(current_user)):
+    def go():
+        sap = get_sap()
+        b = sap.batch(item, batch, whs)
+        if b and whs:
+            b["bins"] = sap.batch_bins(b["abs_entry"], whs)
+        return b or {}
+    return _safe(go)
+
+
+@router.get("/so-lines")
+def so_lines(q: str = "", user=Depends(current_user)):
+    return _safe(lambda: get_sap().so_lines(q))
+
+
+@router.get("/partners")
+def partners(q: str = "", type: str = "", user=Depends(current_user)):
+    return _safe(lambda: get_sap().partners(q, type))
+
+
+@router.get("/weight")
+def weight(thick: float = 0, width: float = 0, length: float = 0, pcs: float = 0, user=Depends(current_user)):
+    return {"piece": r3(piece_weight(thick, width, length, settings.density)),
+            "total": line_weight(thick, width, length, pcs, settings.density), "density": settings.density}

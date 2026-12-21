@@ -1,0 +1,101 @@
+{% extends "floor_base.html" %}
+{% block title %}{{ wip.doc_no }}{% endblock %}
+{% block crumbs %}<a class="crumb" href="/floor/m/{{ wip.machine_id or 0 }}">&larr; Jobs</a>{% endblock %}
+{% block content %}
+{% set editable = wip.status in ('Draft', 'Failed') %}
+<div x-data='floorWip({{ data|tojson }}, {{ wip.id }})'>
+<div class="whead">
+  <div><div class="jno">{{ wo.doc_no }} · {{ wip.doc_no }}
+    <span class="pill {{ 'bad' if wip.status in ('Failed','Uncertain') else '' }}">{{ wip.status }}</span></div>
+    <div class="jbatch">Coil <b>{{ wip.input_batch }}</b> · {{ wo.thick|n }} × {{ wo.width|n }} mm{% if wo.grade %} · {{ wo.grade }}{% endif %}</div></div>
+  <div class="avail" x-show="d.avail !== null">
+    <span>Coil balance</span><b x-text="fmt(d.avail)"></b><small>t</small></div>
+</div>
+{% if wip.status == 'Uncertain' %}<div class="flash err">SAP did not confirm this entry. Do not enter it again. The supervisor will check it from the posting log.</div>{% endif %}
+{% if wip.error and wip.status == 'Failed' %}<div class="flash err">Last try: {{ wip.error }}</div>{% endif %}
+
+<h2 class="fs">Time</h2>
+<div class="stamps">
+  {% for f, label in stamps.items() %}
+  <button type="button" class="stamp {{ 'brk' if f.startswith('breakdown') else '' }}" :class="t.{{ f }} ? 'set' : ''"
+          @click="stamp('{{ f }}')" {{ '' if editable else 'disabled' }}>
+    <span>{{ label }}</span><b x-text="t.{{ f }} || '--:--'"></b></button>
+  {% endfor %}
+</div>
+
+<form method="post" action="/floor/wip/{{ wip.id }}/save" @submit="setTimeout(() => busy = true)">
+<input type="hidden" name="action" :value="act">
+<h2 class="fs">Output</h2>
+<div class="outs">
+{% for o in lines %}{% set i = loop.index0 %}
+  <div class="out">
+    <div class="osize">{{ o.thick|n }} × {{ o.width|n }}{% if o.length %} × {{ o.length|n }}{% endif %} <small>mm</small>
+      <span class="muted small">{{ o.out_whs }}{% if o.out_bin_code %} · {{ o.out_bin_code }}{% endif %}</span></div>
+    {% if o.length %}
+    <div class="stepper">
+      <button type="button" @click="add({{ i }}, -10)" {{ '' if editable else 'disabled' }}>−10</button>
+      <button type="button" @click="add({{ i }}, -1)" {{ '' if editable else 'disabled' }}>−</button>
+      <input name="pcs{{ i }}" inputmode="numeric" x-model.number="d.lines[{{ i }}].pcs" {{ '' if editable else 'readonly' }}>
+      <button type="button" @click="add({{ i }}, 1)" {{ '' if editable else 'disabled' }}>+</button>
+      <button type="button" @click="add({{ i }}, 10)" {{ '' if editable else 'disabled' }}>+10</button>
+    </div>
+    <div class="ow"><span x-text="fmt(w({{ i }}))"></span> t</div>
+    {% else %}
+    <div class="stepper"><span class="muted">Weight</span>
+      <input name="qty{{ i }}" inputmode="decimal" x-model.number="d.lines[{{ i }}].qty" {{ '' if editable else 'readonly' }}><span>t</span></div>
+    <div class="ow"></div>
+    {% endif %}
+  </div>
+{% endfor %}
+</div>
+
+<div class="frow">
+  <label class="fld">Scrap (t)<input name="scrap" inputmode="decimal" x-model.number="d.scrap" {{ '' if editable else 'readonly' }}></label>
+  <label class="fld">Operator
+    <select name="operator_id" {{ '' if editable else 'disabled' }}><option value="">—</option>
+    {% for op in operators %}<option value="{{ op.id }}" {{ 'selected' if op.id == (wip.operator_id or wo.operator_id) }}>{{ op.name }}</option>{% endfor %}</select></label>
+  <label class="fld">Stop / breakdown reason
+    <select name="stop_reason_id" {{ '' if editable else 'disabled' }}><option value="">None</option>
+    {% for r in reasons %}<option value="{{ r.id }}" {{ 'selected' if r.id == wip.stop_reason_id }}>{{ r.name }}</option>{% endfor %}</select></label>
+</div>
+<label class="bigcheck"><input type="checkbox" name="fully_used" {{ 'checked' if wip.fully_used }} {{ '' if editable else 'disabled' }}>
+  <span>Coil finished. Book the balance as end-cut.</span></label>
+
+<div class="tot">
+  <div><span>Good</span><b x-text="fmt(good())"></b></div>
+  <div><span>Scrap</span><b x-text="fmt(+d.scrap || 0)"></b></div>
+  <div><span>Total</span><b x-text="fmt(good() + (+d.scrap || 0))"></b></div>
+  <div x-show="d.avail !== null" :class="over() ? 'bad' : ''"><span>Left on coil</span><b x-text="fmt(d.avail - good() - (+d.scrap || 0))"></b></div>
+</div>
+<p class="warnline" x-show="over()">Output is more than the coil balance. Check the pieces before posting.</p>
+
+{% if editable %}
+<div class="actions">
+  <button class="big alt" @click="act = 'save'" :disabled="busy">Save</button>
+  {% set pst = posting() %}
+  <button class="big" @click="act = 'post'" :disabled="busy || over()" {{ '' if pst[0] else 'disabled' }}
+     onclick="return confirm('Post this production to SAP now?')">{{ 'Finish and post to SAP' if pst[0] else 'Posting off' }}</button>
+</div>
+{% endif %}
+</form>
+</div>
+<script>
+function floorWip(d, id) {
+  return {
+    d, id, busy: false, act: 'save',
+    t: {{ {'setting_start': wip.setting_start, 'setting_end': wip.setting_end, 'process_start': wip.process_start,
+           'process_end': wip.process_end, 'breakdown_start': wip.breakdown_start, 'breakdown_end': wip.breakdown_end}|tojson }},
+    fmt(v) { return (Math.round((+v || 0) * 1000) / 1000).toFixed(3); },
+    w(i) { const l = this.d.lines[i]; return l.l ? Math.round(l.t * l.w * l.l * this.d.density * (+l.pcs || 0) / 1e6) / 1000 : (+l.qty || 0); },
+    good() { let s = 0; this.d.lines.forEach((_, i) => s += this.w(i)); return Math.round(s * 1000) / 1000; },
+    over() { return this.d.avail !== null && this.good() + (+this.d.scrap || 0) > this.d.avail + 0.0005; },
+    add(i, n) { const l = this.d.lines[i]; l.pcs = Math.max(0, (+l.pcs || 0) + n); },
+    async stamp(f) {
+      if (this.t[f] && !confirm('Replace the time already recorded?')) return;
+      const r = await fetch(`/floor/wip/${this.id}/stamp?field=${f}`, {method: 'POST'});
+      if (r.ok) { const j = await r.json(); this.t[f] = j.time; } else alert('Could not record the time.');
+    },
+  };
+}
+</script>
+{% endblock %}

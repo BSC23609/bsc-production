@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Posting #{{ p.id }} &middot; {{ p.doc_type }} {{ p.doc_no }}</h1>
+  <div class="muted">Marker in SAP Comments: <span class="mono">{{ p.marker }}</span></div></div>
+  <span class="sp"></span><span class="st {{ STATUS_CLASS[p.status] }}">{{ p.status }}</span>
+  {% if p.status in ('Failed','Uncertain') and can('postings') %}
+  <form method="post" action="/postings/{{ p.id }}/retry" class="inline"><button class="btn">Retry (checks SAP first)</button></form>{% endif %}
+</div>
+{% if p.status == 'Uncertain' %}<div class="flash warn">SAP did not confirm this posting. Retry looks for the marker in SAP first, so it will not post twice. Do not re-enter the document by hand.</div>{% endif %}
+{% if p.error %}<div class="flash err">{{ p.error }}</div>{% endif %}
+<div class="grid g2">
+  <div class="card"><h2>Sent to SAP</h2><div class="pre">{{ req }}</div></div>
+  <div class="card"><h2>SAP reply</h2><div class="pre">{{ resp or '-' }}</div></div>
+</div>
+{% endblock %}

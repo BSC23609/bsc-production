@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Work orders</h1></div><span class="sp"></span>
+  <form class="actions">
+    <input name="q" value="{{ q }}" placeholder="WO, batch, coil, customer" style="width:220px">
+    <select name="status" style="width:150px"><option value="">All statuses</option>{% for s in ['Planning','Released','In Production','Closed','Cancelled'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select>
+    <select name="type" style="width:170px"><option value="">All types</option>{% for k, v in WO_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if type == k }}>{{ v }}</option>{% endfor %}</select>
+    <button class="btn sec">Filter</button>
+  </form>
+  {% if can('plan') %}<a class="btn" href="/wo/new">+ New work order</a>{% endif %}
+</div>
+<div class="card tbl-wrap">
+<table class="t"><tr><th>WO</th><th>Type</th><th>Input batch</th><th>Item</th><th>Customer / vendor</th><th class="n">Planned t</th><th class="n">Done t</th><th>Status</th><th>Created</th></tr>
+{% for w in rows %}<tr><td><a href="/wo/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wo_type }}</td><td>{{ w.input_batch }}<div class="small muted">{{ w.coil_no }}</div></td>
+  <td class="small">{{ w.input_item_name }}</td><td class="small">{{ w.card_name }}</td><td class="n">{{ w.planned_qty|qty }}</td><td class="n">{{ w.completed_qty|qty }}</td>
+  <td><span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status }}</span></td><td class="small">{{ w.created_at|dt }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">No work orders.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

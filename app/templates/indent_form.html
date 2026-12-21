@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Material indent &middot; {{ wo.doc_no }}</h1>
+  <div class="muted">Job work only. Posting creates an Inventory Transfer Request in SAP.</div></div></div>
+<form method="post" action="/indent/save" class="card" style="max-width:640px" x-data="whsBin('{{ wo.input_whs }}')">
+  <input type="hidden" name="wo_id" value="{{ wo.id }}">
+  <dl class="kv"><dt>Batch</dt><dd>{{ wo.input_batch }} ({{ wo.input_item }})</dd><dt>From warehouse</dt><dd>{{ wo.input_whs }}</dd>
+    <dt>Customer</dt><dd>{{ wo.card_name or '-' }}</dd></dl>
+  <div style="height:12px"></div>
+  <div class="grid g2">
+    <div><label class="req">To warehouse</label><input name="to_whs" x-model="whs" required></div>
+    <div><label class="req">Indent quantity (t)</label><input name="qty" inputmode="decimal" value="{{ wo.planned_qty }}" required></div>
+  </div>
+  <div style="height:10px"></div><label>Remarks</label><input name="remarks">
+  <div style="height:14px"></div><div class="actions"><button class="btn">Post indent to SAP</button><a class="btn sec" href="/wo/{{ wo.id }}">Back</a></div>
+</form>
+{% endblock %}

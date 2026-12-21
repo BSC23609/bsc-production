@@ -1,0 +1,26 @@
+{% extends "floor_base.html" %}
+{% block title %}{{ machine.code if machine else 'Jobs' }}{% endblock %}
+{% block crumbs %}<a class="crumb" href="/floor">&larr; Machines</a>{% endblock %}
+{% block content %}
+<h1 class="fh">{{ machine.code ~ ' · ' ~ machine.name if machine else 'Jobs with no machine' }}</h1>
+{% if not jobs %}<div class="empty">No released jobs for this machine. Ask the supervisor to release a work order.</div>{% endif %}
+<div class="jobs">
+{% for j in jobs %}
+  {% set ow = open_wip.get(j.id) %}
+  <form class="job" method="post" action="/floor/start/{{ j.id }}">
+    <div class="jl">
+      <div class="jno">{{ j.doc_no }} {% if j.priority and j.priority > 1 %}<span class="pill">P{{ j.priority }}</span>{% endif %}
+        {% if ow %}<span class="pill {{ 'bad' if ow.status != 'Draft' else 'warn' }}">{{ 'Entry ' ~ ow.status|lower if ow.status != 'Draft' else 'In progress' }}</span>{% endif %}</div>
+      <div class="jbatch">Coil <b>{{ j.input_batch }}</b>{% if j.coil_no %} · {{ j.coil_no }}{% endif %}</div>
+      <div class="jsize">{{ j.thick|n }} × {{ j.width|n }} mm{% if j.grade %} · {{ j.grade }}{% endif %} · {{ j.planned_qty|qty }} t</div>
+      <div class="jouts">
+        {% for o in j.outputs %}<span>{{ o.thick|n }}×{{ o.width|n }}{% if o.length %}×{{ o.length|n }}{% endif %}
+          {% if o.planned_pcs %}<b>{{ (o.done_pcs or 0)|int }}/{{ o.planned_pcs|int }} pcs</b>{% endif %}</span>{% endfor %}
+      </div>
+      {% if j.card_name %}<div class="jcust">{{ j.card_name }}</div>{% endif %}
+    </div>
+    <button class="big">{{ 'Continue' if ow else 'Start' }}</button>
+  </form>
+{% endfor %}
+</div>
+{% endblock %}

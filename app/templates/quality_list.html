@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Quality inspection</h1><div class="muted">Inspect posted WIP output. Rejected pieces move to a defective or scrap batch in SAP at the same price.</div></div></div>
+<div class="card tbl-wrap"><h2>Waiting for inspection</h2>
+<table class="t"><tr><th>WIP</th><th>Date</th><th>Work order</th><th>Output batches</th><th class="n">Good t</th><th></th></tr>
+{% for w in pending %}<tr><td><a href="/wip/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wip_date|dt }}</td><td>{{ w.wo.doc_no }}</td>
+  <td class="small">{% for o in w.outputs if o.kind == 'good' %}{{ o.batch_no }}{{ ', ' if not loop.last }}{% endfor %}</td>
+  <td class="n">{{ (w.outputs|selectattr('kind','equalto','good')|sum(attribute='qty'))|qty }}</td>
+  <td>{% if can('quality') %}<form method="post" action="/quality/new?wip={{ w.id }}" class="inline"><button class="btn sm">Inspect</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Nothing waiting.</td></tr>{% endfor %}
+</table></div>
+<div class="card tbl-wrap"><h2>Quality documents</h2>
+<table class="t"><tr><th>QC</th><th>Date</th><th>WIP</th><th>Rejection GI / GR</th><th>Status</th></tr>
+{% for q in docs %}<tr><td><a href="/quality/{{ q.id }}">{{ q.doc_no }}</a></td><td>{{ q.doc_date|dt }}</td><td>{{ q.wip.doc_no }}</td>
+  <td>{{ q.gi_num or '' }} {{ ('/ ' ~ q.gr_num) if q.gr_num }}</td><td><span class="st {{ STATUS_CLASS.get(q.status,'s-grey') }}">{{ q.status }}</span></td></tr>
+{% else %}<tr><td colspan="5" class="muted">None yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

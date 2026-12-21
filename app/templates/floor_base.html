@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>{% block title %}Shop floor{% endblock %} · BSC Production</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<meta name="theme-color" content="#061A40">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/static/app.css?v={{ BUILD }}">
+<link rel="stylesheet" href="/static/floor.css?v={{ BUILD }}">
+<script>window.DENSITY = {{ settings.density }};</script>
+<script src="/static/app.js?v={{ BUILD }}"></script>
+<script defer src="/static/alpine.min.js"></script>
+</head>
+<body class="floor">
+<header class="top">
+  <a class="brand" href="/floor"><img src="/static/img/bsc-logo.png" alt="Bharat Steel (Chennai) Pvt. Ltd."></a>
+  <span class="appname">Shop floor<small>{{ settings.plant|title }}</small></span>
+  {% if demo %}<span class="demo-badge">DEMO DATA</span>{% endif %}
+  <span class="sp"></span>
+  <span class="small who">{{ user.name }}</span>
+  <a class="small" href="/">Office view</a>
+  <a class="small" href="/logout">Log out</a>
+</header>
+<main class="fl">
+{% set pst = posting() %}
+{% if not pst[0] %}<div class="flash warn">Posting to SAP is off for now. Save your entry; the office will post it.</div>{% endif %}
+{% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+{% block crumbs %}{% endblock %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

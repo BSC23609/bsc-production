@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import attachments %}
+{% block content %}
+{% set ro = q.status == 'Posted' or not can('quality') %}
+<div class="head"><div><h1>{{ q.doc_no }} <span class="st {{ STATUS_CLASS.get(q.status,'s-grey') }}">{{ q.status }}</span></h1>
+  <div class="muted">Inspection of <a href="/wip/{{ wip.id }}">{{ wip.doc_no }}</a> &middot; {{ wip.wo.doc_no }}
+  {% if q.gi_num %}&middot; rejection posted: GI {{ q.gi_num }} / GR {{ q.gr_num }}{% endif %}</div></div></div>
+{% if q.error %}<div class="flash err">{{ q.error }}</div>{% endif %}
+<form method="post" action="/quality/{{ q.id }}/save">
+<div class="card tbl-wrap">
+<table class="t edit"><tr><th>Batch</th><th>Item</th><th class="n">Produced pcs</th><th class="n">Produced t</th><th>Actual pcs</th><th>Defective pcs</th><th>Scrap pcs</th><th>Scrap t (remaining)</th><th class="n">Good pcs</th><th class="n">Good t</th><th>New batches</th><th>Remarks</th></tr>
+{% for ln in q.lines %}{% set o = ln.output %}{% set i = loop.index0 %}<tr>
+  <td><b>{{ o.batch_no }}</b><input type="hidden" name="ln[{{ i }}][id]" value="{{ ln.id }}"></td><td class="small">{{ o.item_name or o.item_code }}</td>
+  <td class="n">{{ o.pcs|int if o.pcs }}</td><td class="n">{{ o.qty|qty }}</td>
+  <td><input name="ln[{{ i }}][actual_pcs]" value="{{ ln.actual_pcs|int if ln.actual_pcs }}" inputmode="numeric" style="width:70px" {{ 'readonly' if ro }}></td>
+  <td><input name="ln[{{ i }}][defective_pcs]" value="{{ ln.defective_pcs|int if ln.defective_pcs }}" inputmode="numeric" style="width:70px" {{ 'readonly' if ro }}></td>
+  <td><input name="ln[{{ i }}][scrap_pcs]" value="{{ ln.scrap_pcs|int if ln.scrap_pcs }}" inputmode="numeric" style="width:70px" {{ 'readonly' if ro }}></td>
+  <td><input name="ln[{{ i }}][scrap_qty]" value="{{ ln.scrap_qty if ln.scrap_qty }}" inputmode="decimal" style="width:80px" {{ 'readonly' if ro }}></td>
+  <td class="n">{{ ln.good_pcs|int }}</td><td class="n">{{ ln.good_qty|qty }}</td>
+  <td class="small">{{ ln.defective_batch }} {{ ln.scrap_batch }}</td>
+  <td><input name="ln[{{ i }}][remarks]" value="{{ ln.remarks }}" {{ 'readonly' if ro }}></td></tr>{% endfor %}
+</table>
+<p class="small muted">Rule: actual pcs = good + defective + scrap pcs. Defective quantity = defective pcs x weight per piece of that batch.</p>
+</div>
+<div class="card"><label>Remarks</label><input name="remarks" value="{{ q.remarks }}" {{ 'readonly' if ro }}></div>
+{% if not ro %}<div class="actions"><button class="btn sec" name="action" value="save">Save</button>
+  {% if posting()[0] %}<button class="btn ok" name="action" value="post" onclick="return confirm('Post the inspection result? Rejected quantity will move to defective/scrap batches in SAP.')">Post result</button>
+  {% else %}<button class="btn ok" type="button" disabled title="{{ posting()[1] }}">Post result (off)</button>{% endif %}</div>{% endif %}
+</form>
+<div style="height:16px"></div>
+{{ attachments('QC', q.id, files) }}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import item_cell %}
+{% block content %}
+<div class="head"><h1>{{ bom.doc_no if bom else 'New BOM' }}</h1></div>
+<form method="post" action="/bom/save" x-data='Object.assign(bomForm({{ data|tojson }}), {inp: {{ inp|tojson }}})'>
+{% if bom %}<input type="hidden" name="id" value="{{ bom.id }}">{% endif %}
+<div class="card">
+  <h2>Input item (header)</h2>
+  <div class="grid g4">
+    <div><label>BOM name</label><input name="name" value="{{ bom.name if bom else '' }}" placeholder="e.g. 10 x 1250 coil to plates"></div>
+    <div class="picker" x-data="lookup('items')" @click.outside="open=false">
+      <label class="req">Input item</label>
+      <input name="input_item" x-model="inp.code" @input="q=inp.code; search()" autocomplete="off" required>
+      <input type="hidden" name="input_item_name" :value="inp.name"><div class="small muted" x-text="inp.name"></div>
+      <div class="pop" x-show="open && results.length"><template x-for="it in results"><div class="row"
+        @click="Object.assign(inp, {code: it.code, name: it.name, grade: it.grade, thick: it.thick, width: it.width}); open=false">
+        <b x-text="it.code"></b> <span x-text="it.name"></span></div></template></div>
+    </div>
+    <div><label>Grade</label><input name="grade" x-model="inp.grade"></div>
+    <div class="grid g2"><div><label>Thick (mm)</label><input name="thick" x-model="inp.thick" inputmode="decimal"></div>
+      <div><label>Width (mm)</label><input name="width" x-model="inp.width" inputmode="decimal"></div></div>
+    <div><label>Process type</label><select name="process_type_id"><option value="">-</option>{% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if bom and bom.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div><label>Machine</label><select name="machine_id"><option value="">-</option>{% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if bom and bom.machine_id == m.id }}>{{ m.code }} {{ m.name }}</option>{% endfor %}</select></div>
+    <div><label>Output warehouse</label><input name="to_whs" value="{{ bom.to_whs if bom else settings.default_output_whs }}"></div>
+    <div><label>Production qty (t)</label><input name="input_qty" inputmode="decimal" value="{{ bom.input_qty if bom else '' }}"></div>
+  </div>
+  <div style="height:10px"></div>
+  <label>Remarks</label><input name="remarks" value="{{ bom.remarks if bom else '' }}">
+  <div style="height:8px"></div><label class="chk"><input type="checkbox" name="active" {{ 'checked' if not bom or bom.active }}> Active</label>
+</div>
+<div class="card tbl-wrap">
+  <h2>Output items</h2>
+  <table class="t edit"><tr><th>#</th><th>Output item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Qty (t)</th><th>Unit</th><th>Remarks</th><th></th></tr>
+  <template x-for="(row, i) in outputs" :key="i"><tr>
+    <td x-text="i+1"></td>
+    {{ item_cell('out') }}
+    <td><input :name="`out[${i}][grade]`" x-model="row.grade" style="width:90px"></td>
+    <td><input :name="`out[${i}][thick]`" x-model="row.thick" inputmode="decimal" style="width:70px"></td>
+    <td><input :name="`out[${i}][width]`" x-model="row.width" inputmode="decimal" style="width:80px"></td>
+    <td><input :name="`out[${i}][length]`" x-model="row.length" inputmode="decimal" style="width:80px"></td>
+    <td><input :name="`out[${i}][qty]`" x-model="row.qty" inputmode="decimal" style="width:80px"></td>
+    <td><input :name="`out[${i}][uom]`" x-model="row.uom" style="width:60px"></td>
+    <td><input :name="`out[${i}][remarks]`" x-model="row.remarks"></td>
+    <td><button type="button" class="btn danger sm" @click="remove(i)">x</button></td>
+  </tr></template>
+  </table>
+  <div style="height:8px"></div><button type="button" class="btn sec sm" @click="add()">+ Add output item</button>
+</div>
+<div class="actions"><button class="btn">Save BOM</button><a class="btn sec" href="/bom">Back</a></div>
+</form>
+{% endblock %}

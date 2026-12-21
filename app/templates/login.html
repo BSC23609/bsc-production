@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block bare %}
+<div class="login">
+  <div class="card">
+    <img src="/static/img/bsc-logo.png" alt="Bharat Steel (Chennai) Pvt. Ltd." style="height:56px;display:block;margin-bottom:10px">
+    <p class="muted" style="margin-top:0">Production &middot; sign in</p>
+    {% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+    <form method="post" action="/login">
+      <label>User name</label><input name="username" autofocus autocomplete="username" required>
+      <div style="height:10px"></div>
+      <label>Password</label><input name="password" type="password" autocomplete="current-password" required>
+      <div style="height:16px"></div>
+      <button class="btn" style="width:100%;justify-content:center">Sign in</button>
+    </form>
+    {% if settings.sso_secret %}
+    <a class="btn sec" style="width:100%;justify-content:center;margin-top:10px" href="{{ settings.sso_hub_url }}/launch/{{ settings.sso_app_key }}">Sign in with Bharat Steel Group</a>
+    {% endif %}
+    {% if demo %}<p class="small muted" style="margin-top:14px">Demo mode: postings go to sample data, not SAP.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

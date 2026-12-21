@@ -1,0 +1,69 @@
+; BSC Production app settings. Copy to config.ini and fill in. Keep config.ini private.
+
+[app]
+; mock = demo data, nothing goes to SAP.  live = real SAP.
+mode = mock
+; any long random text; changing it logs everyone out
+secret_key = CHANGE-ME-TO-A-LONG-RANDOM-TEXT
+plant = CHENNAI
+port = 8077
+; yes when users open the app through the Cloudflare tunnel (https)
+secure_cookies = no
+density = 7.9
+; offset account on every production Goods Issue / Goods Receipt (same as SMS uses today)
+offset_account = 10040039
+; items used for coil balance (end cut), scrap and defective output
+endcut_item = ENDCUT
+scrap_item = OTH000000000218
+defective_item = ENDCUT
+default_output_whs = 11
+weight_warn_pct = 5
+attachments_dir = C:\BSC Apps\bsc-production\data\attachments
+
+[appdb]
+; the app's own database (NOT the SAP company database). Demo: sqlite file.
+; url = sqlite:///C:/BSC Apps/bsc-production/data/prodapp.db
+url = mssql+pymssql://prodapp_owner:PASSWORD@10.10.250.13:1433/BSC_PRODUCTION
+
+[sap_sql]
+; The app runs on the SAP server itself, so 127.0.0.1 works here too.
+; READ-ONLY login on the SAP company database (see setup_database.sql). Never use sa here.
+server = 10.10.250.13
+port = 1433
+database = BSC_FINAL
+user = prodapp_reader
+password = PASSWORD
+
+[service_layer]
+; all postings to SAP go through the Service Layer.
+; enabled = no  -> the app reads live SAP data and saves drafts, but the Post buttons stay off.
+;                  Use this until the SAP Service Layer and the PRODAPP SAP user are ready.
+; enabled = yes -> postings go to SAP. Run "python -m app.check_sap" first.
+enabled = no
+url = https://10.10.250.13:50000/b1s/v1
+company_db = BSC_FINAL
+user = PRODAPP
+password = PASSWORD
+verify_ssl = no
+; 0 = SAP default series for the user. Put a series number to force one.
+series_goods_issue = 0
+series_goods_receipt = 0
+series_stock_transfer = 0
+series_transfer_request = 0
+
+[sso]
+; single sign-on from the group portal (app.thebharatsteelgroup.com). Leave secret empty to switch it off.
+; The secret must be the same text the hub has for the "production" app (GROUP_SSO_SECRET there).
+secret =
+app_key = production
+hub_url = https://app.thebharatsteelgroup.com
+; first sign-in from the portal creates a Production user with this role; an admin then raises it
+auto_create = yes
+default_role = viewer
+
+[udf]
+; optional SAP header fields. Turn process_type on only after "python -m app.check_sap"
+; shows U_PROCESSTYPE accepts free text (no valid-values list).
+process_type = no
+customer = yes
+jobwork_flag = yes

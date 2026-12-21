@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}BSC Production{% endblock %}</title>
+<link rel="icon" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<meta name="theme-color" content="#061A40">
+<link rel="stylesheet" href="/static/app.css?v={{ BUILD }}">
+<script>window.DENSITY = {{ settings.density }};</script>
+<script src="/static/app.js?v={{ BUILD }}"></script>
+<script defer src="/static/alpine.min.js"></script>
+</head>
+<body>
+{% if user %}
+{% set p = request.url.path %}
+<header class="top">
+  <a class="brand" href="/"><img src="/static/img/bsc-logo.png" alt="Bharat Steel (Chennai) Pvt. Ltd."></a>
+  <span class="appname">Production<small>{{ settings.plant|title }}</small></span>
+  {% if demo %}<span class="demo-badge" title="Postings go to sample data, not to SAP">DEMO DATA, NOT SAP</span>{% endif %}
+  <span class="sp"></span>
+  <span class="small">{{ user.name }} &middot; {{ user.role }}</span>
+  {% if settings.sso_secret %}<a class="small" href="{{ settings.sso_hub_url }}" title="Back to all group apps">All apps</a>{% endif %}
+  <a class="small" href="/password">My password</a>
+  <a class="small" href="/logout">Log out</a>
+</header>
+<div class="wrap">
+<nav class="side">
+  <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
+  <a href="/floor">Shop floor (tablet)</a>
+  <div class="grp">Production</div>
+  <a href="/wo" class="{{ 'on' if p.startswith('/wo') or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
+  <a href="/wip" class="{{ 'on' if p.startswith('/wip') }}">WIP / completion</a>
+  <a href="/quality" class="{{ 'on' if p.startswith('/quality') }}">Quality inspection</a>
+  <a href="/adjust" class="{{ 'on' if p.startswith('/adjust') }}">Weight adjustment</a>
+  <a href="/postings" class="{{ 'on' if p.startswith('/postings') }}">SAP posting log</a>
+  <div class="grp">Reports</div>
+  <a href="/stock" class="{{ 'on' if p.startswith('/stock') }}">Stock in SAP</a>
+  <a href="/reports/production" class="{{ 'on' if p.startswith('/reports') }}">Production register</a>
+  <div class="grp">Planning</div>
+  <a href="/bom" class="{{ 'on' if p.startswith('/bom') }}">BOM</a>
+  <a href="/masters/process-types" class="{{ 'on' if p.startswith('/masters/process') }}">Process types</a>
+  <a href="/masters/machines" class="{{ 'on' if p.startswith('/masters/machines') }}">Machines</a>
+  <a href="/masters/operators" class="{{ 'on' if p.startswith('/masters/operators') }}">Operators</a>
+  <a href="/masters/stop-reasons" class="{{ 'on' if p.startswith('/masters/stop') }}">Stop reasons</a>
+  <a href="/masters/rates" class="{{ 'on' if p.startswith('/masters/rates') }}">Rates</a>
+  <a href="/masters/resources" class="{{ 'on' if p.startswith('/masters/resources') }}">Resources</a>
+  {% if can('users') %}
+  <div class="grp">Admin</div>
+  <a href="/users" class="{{ 'on' if p.startswith('/users') }}">Users</a>
+  <a href="/system" class="{{ 'on' if p.startswith('/system') }}">System &amp; SAP check</a>
+  {% endif %}
+</nav>
+<main>
+{% set pst = posting() %}
+{% if not pst[0] %}<div class="flash warn"><b>Reading live SAP data; posting to SAP is off.</b> {{ pst[1] }}</div>{% endif %}
+{% for kind, msg in flashes %}<div class="flash {{ kind }}">{{ msg }}</div>{% endfor %}
+{% block content %}{% endblock %}
+<p class="muted small" style="margin-top:30px">BSC Production &middot; build {{ BUILD }} &middot; {{ 'Live SAP' if not demo else 'Demo mode' }}</p>
+</main>
+</div>
+{% else %}
+{% block bare %}{% endblock %}
+{% endif %}
+</body>
+</html>

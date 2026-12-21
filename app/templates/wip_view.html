@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import attachments %}
+{% block content %}
+<div class="head">
+  <div><h1>{{ wip.doc_no }} <span class="st {{ STATUS_CLASS[wip.status] }}">{{ wip.status }}</span></h1>
+    <div class="muted"><a href="/wo/{{ wo.id }}">{{ wo.doc_no }}</a> &middot; {{ WO_TYPES[wo.wo_type] }} &middot; {{ wip.wip_date|dt }} &middot; by {{ wip.created_by }}</div></div>
+  <span class="sp"></span>
+  <div class="actions">
+    <a class="btn sec" href="/wip/{{ wip.id }}/slip" target="_blank">Print slip</a>
+    {% if wip.status == 'Uncertain' %}<form method="post" action="/wip/{{ wip.id }}/retry" class="inline"><button class="btn">Retry (checks SAP first)</button></form>{% endif %}
+    {% if wip.status == 'Posted' and not wip.batch_fields_ok %}<form method="post" action="/wip/{{ wip.id }}/batch-fields" class="inline"><button class="btn sec">Re-send batch fields</button></form>{% endif %}
+    {% if wip.status == 'Posted' and can('quality') %}<form method="post" action="/quality/new?wip={{ wip.id }}" class="inline"><button class="btn sec">Quality inspection</button></form>{% endif %}
+    {% if wip.status == 'Posted' and can('wip_cancel') %}<form method="post" action="/wip/{{ wip.id }}/cancel" class="inline"
+      onsubmit="return confirm('Reverse this WIP in SAP? The input will be received back and every output batch issued out at the same price.')"><button class="btn danger">Cancel (reverse in SAP)</button></form>{% endif %}
+  </div>
+</div>
+{% if wip.status == 'Uncertain' %}<div class="flash warn">SAP did not confirm this posting. Do not enter it again; Retry checks SAP for it first. {{ wip.error }}</div>
+{% elif wip.error %}<div class="flash warn">{{ wip.error }}</div>{% endif %}
+
+<div class="grid g4">
+  <div class="kpi"><div class="v">{{ wip.input_qty|qty }}</div><div class="l">Consumed from {{ wip.input_batch }} (t)</div></div>
+  <div class="kpi"><div class="v">{{ wip.price|amt }}</div><div class="l">Rs per t (GI = GR)</div></div>
+  <div class="kpi"><div class="v">{{ wip.gi_num or '-' }}</div><div class="l">SAP Goods Issue{% if wip.rev_gi_num %} &middot; reversed by GI {{ wip.rev_gi_num }}{% endif %}</div></div>
+  <div class="kpi"><div class="v">{{ wip.gr_num or '-' }}</div><div class="l">SAP Goods Receipt{% if wip.rev_gr_num %} &middot; reversed by GR {{ wip.rev_gr_num }}{% endif %}</div></div>
+</div>
+<div style="height:16px"></div>
+<div class="card tbl-wrap"><h2>Output batches</h2>
+<table class="t"><tr><th>#</th><th>Kind</th><th>New batch</th><th>Item</th><th>Size</th><th class="n">Pcs</th><th class="n">Formula t</th><th class="n">Actual t</th><th class="n">Value Rs</th><th>Location</th><th>QC</th></tr>
+{% for o in wip.outputs %}<tr><td>{{ o.line_no }}</td><td>{{ o.kind }}</td><td><b>{{ o.batch_no }}</b></td><td>{{ o.item_code }}<div class="small muted">{{ o.item_name }}</div></td>
+  <td>{{ o.thick|n }}{{ (' x ' ~ o.width|n) if o.width }}{{ (' x ' ~ o.length|n) if o.length }}</td><td class="n">{{ o.pcs|int if o.pcs }}</td>
+  <td class="n">{{ o.formula_qty|qty if o.formula_qty }}</td><td class="n">{{ o.qty|qty }}</td><td class="n">{{ (o.qty * wip.price)|amt }}</td>
+  <td>{{ o.out_whs }} {{ o.out_bin_code }}</td><td>{% if o.kind == 'good' %}<span class="st {{ STATUS_CLASS.get(o.qc_status,'s-grey') }}">{{ o.qc_status }}</span>{% endif %}</td></tr>{% endfor %}
+<tfoot><tr><td colspan="7">Total received</td><td class="n">{{ wip.outputs|sum(attribute='qty')|qty }}</td><td class="n">{{ (wip.input_qty * wip.price)|amt }}</td><td colspan="2"></td></tr></tfoot>
+</table></div>
+<div class="grid g2">
+<div class="card"><h2>Machine and timing</h2>
+  <dl class="kv"><dt>Machine</dt><dd>{{ wip.machine.name if wip.machine else '-' }}</dd><dt>Operator</dt><dd>{{ wip.operator.name if wip.operator else '-' }}</dd>
+    <dt>Shift</dt><dd>{{ wip.shift or '-' }}</dd><dt>Machine</dt><dd>{{ wip.machine_start }} - {{ wip.machine_end }}</dd>
+    <dt>Setting</dt><dd>{{ wip.setting_start }} - {{ wip.setting_end }}</dd><dt>Process</dt><dd>{{ wip.process_start }} - {{ wip.process_end }}</dd>
+    <dt>Breakdown</dt><dd>{{ wip.breakdown_start }} - {{ wip.breakdown_end }} {{ wip.stop_reason.name if wip.stop_reason }}</dd>
+    <dt>Remarks</dt><dd>{{ wip.remarks or '-' }}</dd></dl>
+</div>
+<div class="card"><h2>Quality</h2>
+  {% for q in qcs %}<div><a href="/quality/{{ q.id }}">{{ q.doc_no }}</a> <span class="st {{ STATUS_CLASS.get(q.status,'s-grey') }}">{{ q.status }}</span></div>{% else %}<p class="muted">Not inspected yet.</p>{% endfor %}
+</div>
+</div>
+{{ attachments('WIP', wip.id, files) }}
+{% endblock %}

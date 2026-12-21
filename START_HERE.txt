@@ -1,0 +1,25 @@
+BSC Production app - build PRD-02 (complete package, nothing needed from GitHub)
+
+This folder is the whole app. Copy it to the SAP server as:  C:\BSC Apps\bsc-production
+
+Folders and files
+  app\                 the application
+  tests\               automated tests (optional)
+  setup.ps1            installs Python packages and the startup task on the server
+  setup_database.sql   creates the app database and the read-only SAP login (run once in SSMS)
+  config.ini.example   settings template; setup.ps1 copies it to config.ini on first run
+  README.md            full instructions, including where things stand with SAP
+  hub-patch\           only for the group portal tile; not needed to run Production
+  sap-discovery\       the read-only SAP discovery script used earlier (for reference)
+
+Steps
+  1. Copy this folder to C:\BSC Apps\bsc-production on 10.10.250.13
+  2. SSMS: open setup_database.sql, change the two passwords, run it
+  3. PowerShell as Administrator in the folder:
+        powershell -ExecutionPolicy Bypass -File .\setup.ps1
+     First run creates config.ini and opens it. Keep  mode = mock  for the first trial. Save. Run setup.ps1 again.
+  4. In the server's browser open  http://localhost:8077   (login admin / admin123, then change it)
+     Shop-floor tablet screen:     http://localhost:8077/floor
+  5. To read live SAP (no postings yet): in config.ini set  mode = live  and keep
+        [service_layer] enabled = no
+     then System -> Run connection check.

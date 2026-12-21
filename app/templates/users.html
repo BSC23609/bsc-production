@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><h1>Users</h1></div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr) 340px;align-items:start">
+<div class="card">
+  <table class="t"><tr><th>User</th><th>Name</th><th>Email</th><th>Role</th><th>SAP user</th><th>Active</th><th></th></tr>
+  {% for u in rows %}<tr><td>{{ u.username }}</td><td>{{ u.name }}</td><td class="small">{{ u.email or "" }}</td><td>{{ u.role }}</td><td>{{ u.sap_user }}</td>
+    <td>{{ 'Yes' if u.active else 'No' }}</td><td><a href="?edit={{ u.id }}">Edit</a></td></tr>{% endfor %}
+  </table>
+</div>
+<div class="card">
+  <h2>{{ 'Edit user' if edit else 'Add user' }}</h2>
+  <form method="post" action="/users">
+    {% if edit %}<input type="hidden" name="id" value="{{ edit.id }}">{% endif %}
+    <label class="req">User name</label><input name="username" value="{{ edit.username if edit else '' }}" required>
+    <div style="height:8px"></div><label>Full name</label><input name="name" value="{{ edit.name if edit else '' }}">
+    <div style="height:8px"></div><label>Work email (links the group portal sign-in)</label><input name="email" type="email" value="{{ edit.email or '' if edit else '' }}">
+    <div style="height:8px"></div><label class="req">Role</label>
+    <select name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.role == k }}>{{ v }}</option>{% endfor %}</select>
+    <div style="height:8px"></div><label>SAP user code (for Prepared By)</label><input name="sap_user" value="{{ edit.sap_user if edit else '' }}">
+    <div style="height:8px"></div><label class="{{ '' if edit else 'req' }}">{{ 'New password (leave blank to keep)' if edit else 'Password' }}</label>
+    <input name="password" type="password" autocomplete="new-password">
+    <div style="height:8px"></div><label class="chk"><input type="checkbox" name="active" {{ 'checked' if not edit or edit.active }}> Active</label>
+    <div style="height:12px"></div><div class="actions"><button class="btn">Save</button>{% if edit %}<a class="btn sec" href="/users">New</a>{% endif %}</div>
+  </form>
+</div>
+</div>
+{% endblock %}

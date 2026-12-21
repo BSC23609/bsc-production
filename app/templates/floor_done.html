@@ -1,0 +1,14 @@
+{% extends "floor_base.html" %}
+{% block title %}Posted{% endblock %}
+{% block content %}
+<div class="done">
+  <div class="tick">&#10003;</div>
+  <h1 class="fh">{{ wip.doc_no }} posted to SAP</h1>
+  <p>Goods issue {{ wip.gi_num }} · Goods receipt {{ wip.gr_num }}</p>
+  <table class="t big-t"><tr><th>Batch</th><th>Size</th><th class="r">Pcs</th><th class="r">Tons</th></tr>
+  {% for o in wip.outputs %}<tr><td><b>{{ o.batch_no }}</b></td><td>{{ o.item_name or o.item_code }}</td><td class="r">{{ o.pcs|int if o.pcs else '' }}</td><td class="r">{{ o.qty|qty }}</td></tr>{% endfor %}
+  </table>
+  <p class="row-btn"><a class="big alt" href="/wip/{{ wip.id }}/slip" target="_blank">Print slip</a>
+  <a class="big" href="/floor/m/{{ wip.machine_id or 0 }}">Next job</a></p>
+</div>
+{% endblock %}

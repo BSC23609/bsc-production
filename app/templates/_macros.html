@@ -1,0 +1,38 @@
+{# Item search cell for an editable row. Requires `row` and `i` in Alpine scope and a setItem(row, it) method. #}
+{% macro item_cell(prefix) %}
+<td style="min-width:220px">
+  <div class="picker" x-data="lookup('items')" @click.outside="open=false">
+    <input :name="`{{ prefix }}[${i}][item_code]`" x-model="row.item_code" @input="q=row.item_code; search()" autocomplete="off" placeholder="Item code / name">
+    <input type="hidden" :name="`{{ prefix }}[${i}][item_name]`" :value="row.item_name">
+    <div class="small muted" x-text="row.item_name"></div>
+    <div class="pop" x-show="open && results.length">
+      <template x-for="it in results"><div class="row" @click="setItem(row, it); open=false"><b x-text="it.code"></b> <span x-text="it.name"></span></div></template>
+    </div>
+  </div>
+</td>
+{% endmacro %}
+
+{# Batch search for a warehouse. onpick = JS expression using `b`. #}
+{% macro batch_picker(onpick, whs_expr="''", placeholder="Batch / coil no. / item") %}
+<div class="picker" x-data="lookup('batches', () => ({whs: {{ whs_expr }}}))" @click.outside="open=false">
+  <input x-model="q" @input="search()" @focus="search()" autocomplete="off" placeholder="{{ placeholder }}">
+  <div class="small muted" x-show="busy">Searching SAP...</div>
+  <div class="small" style="color:var(--red)" x-text="err"></div>
+  <div class="pop" x-show="open">
+    <template x-if="!results.length"><div class="row muted">No batches with stock found.</div></template>
+    <template x-for="b in results"><div class="row" @click="{{ onpick }}; open=false; q=b.batch">
+      <b x-text="b.batch"></b> &middot; <span x-text="b.item_name"></span><br>
+      <span class="small muted" x-text="`Whs ${b.whs} | ${fmt3(b.on_hand)} t | coil ${b.coil_no || '-'} | ${b.grade} ${b.thick}x${b.width}`"></span>
+    </div></template>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro attachments(doc_type, doc_id, files) %}
+<div class="card"><h2>Attachments</h2>
+  {% for f in files %}<div><a href="/attach/file/{{ f.id }}">{{ f.filename }}</a> <span class="small muted">{{ f.uploaded_by }} &middot; {{ f.uploaded_at|dt }}</span></div>{% else %}<p class="muted small">No files.</p>{% endfor %}
+  <form method="post" action="/attach/{{ doc_type }}/{{ doc_id }}" enctype="multipart/form-data" class="actions" style="margin-top:10px">
+    <input type="file" name="file" required style="max-width:280px"><button class="btn sec sm">Upload</button>
+  </form>
+</div>
+{% endmacro %}

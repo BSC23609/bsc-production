@@ -1,0 +1,11 @@
+tests/
+hub-patch/
+sap-discovery/
+BSC-Production-PRD-02/
+data/
+.venv/
+logs/
+config.ini
+*.ps1
+*.bat
+*.sql

@@ -1,0 +1,170 @@
+"""Settings, read from config.ini (path in PRODAPP_CONFIG, else config.ini next to the app)."""
+from __future__ import annotations
+
+import configparser
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+@dataclass
+class Settings:
+    # [app]
+    mode: str = "mock"                 # mock | live
+    secret_key: str = "change-me"
+    plant: str = "CHENNAI"
+    density: float = 7.9               # steel density used in the weight formula
+    offset_account: str = "10040039"   # same offset account SMS uses on GI/GR
+    endcut_item: str = "ENDCUT"        # item for end cuts / balance of a fully used coil
+    scrap_item: str = "OTH000000000218"
+    defective_item: str = "ENDCUT"
+    default_output_whs: str = "11"
+    attachments_dir: str = str(BASE_DIR / "data" / "attachments")
+    weight_warn_pct: float = 5.0       # warn when entered weight differs from formula by more than this
+    secure_cookies: bool = False       # set yes when users reach the app over HTTPS (Cloudflare tunnel)
+    port: int = 8077
+    # [udf] which optional SAP header fields to fill (only turn on after the SAP check confirms they accept our values)
+    udf_process_type: bool = False     # OIGE/OIGN U_PROCESSTYPE (10 chars)
+    udf_customer: bool = True          # OIGE/OIGN U_CustCode / U_CustName on job work and make-to-order
+    udf_jobwork_flag: bool = True      # OIGE/OIGN U_VSPWRKFLG = Y on job work
+    # [appdb]
+    appdb_url: str = f"sqlite:///{BASE_DIR / 'data' / 'prodapp.db'}"
+    # [sap_sql]
+    sql_server: str = ""
+    sql_port: int = 1433
+    sql_database: str = "BSC_FINAL"
+    sql_user: str = ""
+    sql_password: str = ""
+    # [service_layer]
+    sl_url: str = ""                   # e.g. https://10.10.250.13:50000/b1s/v1
+    sl_company_db: str = "BSC_FINAL"
+    sl_user: str = ""
+    sl_password: str = ""
+    sl_verify_ssl: bool = False
+    sl_series_gi: int = 0              # 0 = SAP default series
+    sl_series_gr: int = 0
+    sl_series_wtr: int = 0
+    sl_series_wtq: int = 0
+    sl_enabled: bool = False           # no = read live SAP data but never post (until the Service Layer is ready)
+    # [sso] single sign-on from the group portal (app.thebharatsteelgroup.com)
+    sso_secret: str = ""               # the secret shown in the hub: Admin -> Apps -> Production -> Show the secret
+    sso_app_key: str = "production"
+    sso_hub_url: str = "https://app.thebharatsteelgroup.com"
+    sso_auto_create: bool = True       # first visit from the hub creates the account
+    sso_default_role: str = "viewer"   # role given to an auto-created account until an admin changes it
+    # hosting
+    on_vercel: bool = False            # set automatically on Vercel
+    admin_password: str = ""           # first admin password (required on Vercel; locally admin123)
+    mock_persist: bool = False         # keep demo SAP stock in the app database (Vercel: instances share it)
+    extra: dict = field(default_factory=dict)
+
+
+def posting_status(s) -> tuple[bool, str]:
+    """(can post to SAP?, reason if not)."""
+    if s.mode != "live":
+        return True, ""
+    if not s.sl_enabled:
+        return False, "Posting to SAP is switched off until the SAP Service Layer is ready. You can save drafts."
+    if not s.sl_url:
+        return False, "The SAP Service Layer address is not set in config.ini."
+    return True, ""
+
+
+def _get(cp, section, key, default, cast=str):
+    if not cp.has_section(section) or not cp.has_option(section, key):
+        return default
+    raw = cp.get(section, key).strip()
+    if raw == "":
+        return default
+    if cast is bool:
+        return raw.lower() in ("1", "true", "yes", "y", "on")
+    return cast(raw)
+
+
+def load_settings(path: str | None = None) -> Settings:
+    path = path or os.environ.get("PRODAPP_CONFIG") or str(BASE_DIR / "config.ini")
+    cp = configparser.ConfigParser(interpolation=None)
+    if Path(path).exists():
+        cp.read(path, encoding="utf-8-sig")
+    s = Settings()
+    s.mode = _get(cp, "app", "mode", s.mode).lower()
+    s.secret_key = _get(cp, "app", "secret_key", s.secret_key)
+    s.plant = _get(cp, "app", "plant", s.plant)
+    s.density = _get(cp, "app", "density", s.density, float)
+    s.offset_account = _get(cp, "app", "offset_account", s.offset_account)
+    s.endcut_item = _get(cp, "app", "endcut_item", s.endcut_item)
+    s.scrap_item = _get(cp, "app", "scrap_item", s.scrap_item)
+    s.defective_item = _get(cp, "app", "defective_item", s.defective_item)
+    s.default_output_whs = _get(cp, "app", "default_output_whs", s.default_output_whs)
+    s.attachments_dir = _get(cp, "app", "attachments_dir", s.attachments_dir)
+    s.weight_warn_pct = _get(cp, "app", "weight_warn_pct", s.weight_warn_pct, float)
+    s.secure_cookies = _get(cp, "app", "secure_cookies", s.secure_cookies, bool)
+    s.port = _get(cp, "app", "port", s.port, int)
+    s.udf_process_type = _get(cp, "udf", "process_type", s.udf_process_type, bool)
+    s.udf_customer = _get(cp, "udf", "customer", s.udf_customer, bool)
+    s.udf_jobwork_flag = _get(cp, "udf", "jobwork_flag", s.udf_jobwork_flag, bool)
+    s.appdb_url = _get(cp, "appdb", "url", s.appdb_url)
+    s.sql_server = _get(cp, "sap_sql", "server", s.sql_server)
+    s.sql_port = _get(cp, "sap_sql", "port", s.sql_port, int)
+    s.sql_database = _get(cp, "sap_sql", "database", s.sql_database)
+    s.sql_user = _get(cp, "sap_sql", "user", s.sql_user)
+    s.sql_password = _get(cp, "sap_sql", "password", s.sql_password)
+    s.sl_url = _get(cp, "service_layer", "url", s.sl_url).rstrip("/")
+    s.sl_company_db = _get(cp, "service_layer", "company_db", s.sl_company_db)
+    s.sl_user = _get(cp, "service_layer", "user", s.sl_user)
+    s.sl_password = _get(cp, "service_layer", "password", s.sl_password)
+    s.sl_verify_ssl = _get(cp, "service_layer", "verify_ssl", s.sl_verify_ssl, bool)
+    s.sl_series_gi = _get(cp, "service_layer", "series_goods_issue", s.sl_series_gi, int)
+    s.sl_series_gr = _get(cp, "service_layer", "series_goods_receipt", s.sl_series_gr, int)
+    s.sl_series_wtr = _get(cp, "service_layer", "series_stock_transfer", s.sl_series_wtr, int)
+    s.sl_series_wtq = _get(cp, "service_layer", "series_transfer_request", s.sl_series_wtq, int)
+    s.sl_enabled = _get(cp, "service_layer", "enabled", s.sl_enabled, bool)
+    s.sso_secret = _get(cp, "sso", "secret", s.sso_secret)
+    s.sso_app_key = _get(cp, "sso", "app_key", s.sso_app_key)
+    s.sso_hub_url = _get(cp, "sso", "hub_url", s.sso_hub_url).rstrip("/")
+    s.sso_auto_create = _get(cp, "sso", "auto_create", s.sso_auto_create, bool)
+    s.sso_default_role = _get(cp, "sso", "default_role", s.sso_default_role)
+    _apply_env(s)
+    return s
+
+
+# Environment variables win over config.ini. This is how the app is configured on Vercel.
+ENV_MAP = {
+    "PRODAPP_MODE": ("mode", str), "SECRET_KEY": ("secret_key", str), "PLANT": ("plant", str),
+    "DATABASE_URL": ("appdb_url", str), "SSO_SECRET": ("sso_secret", str), "SSO_APP_KEY": ("sso_app_key", str),
+    "SSO_HUB_URL": ("sso_hub_url", str), "SSO_AUTO_CREATE": ("sso_auto_create", bool),
+    "SSO_DEFAULT_ROLE": ("sso_default_role", str), "ADMIN_PASSWORD": ("admin_password", str),
+    "SECURE_COOKIES": ("secure_cookies", bool), "MOCK_PERSIST": ("mock_persist", bool),
+    "ATTACHMENTS_DIR": ("attachments_dir", str), "SL_ENABLED": ("sl_enabled", bool),
+}
+
+
+def pg_url(url: str) -> str:
+    """Neon gives postgresql://...; SQLAlchemy needs the psycopg (v3) driver named."""
+    for pre in ("postgres://", "postgresql://"):
+        if url.startswith(pre):
+            return "postgresql+psycopg://" + url[len(pre):]
+    return url
+
+
+def _apply_env(s: Settings):
+    for env, (attr, cast) in ENV_MAP.items():
+        raw = os.environ.get(env, "").strip()
+        if raw == "":
+            continue
+        setattr(s, attr, raw.lower() in ("1", "true", "yes", "y", "on") if cast is bool else raw)
+    s.mode = s.mode.lower()
+    s.appdb_url = pg_url(s.appdb_url)
+    s.sso_hub_url = s.sso_hub_url.rstrip("/")
+    if os.environ.get("VERCEL"):
+        s.on_vercel = True
+        s.secure_cookies = True
+        if not os.environ.get("MOCK_PERSIST"):
+            s.mock_persist = True
+        if not os.environ.get("ATTACHMENTS_DIR"):
+            s.attachments_dir = "/tmp/attachments"   # the only writable place on Vercel; files do not last
+
+
+settings = load_settings()

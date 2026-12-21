@@ -1,0 +1,128 @@
+# BSC Production app
+
+Production entry for Bharat Steel Chennai: masters, BOM, work orders, material indent and issue,
+WIP completion, quality inspection and weight adjustment. Production happens here, not in SAP; the app
+reads stock and batches from SAP and posts the stock transactions back to SAP.
+
+## How it talks to SAP
+
+| Direction | How | What |
+| --- | --- | --- |
+| Read | SQL, read-only login on BSC_FINAL | items, batches + coil/TC fields, bins, stock, batch price, sales orders, customers |
+| Write | SAP Service Layer only (never SQL) | Goods Issue, Goods Receipt, Stock Transfer, Inventory Transfer Request, batch fields |
+
+Rules built in:
+- Every output (plate, sheet, defective, scrap, end cut) is received at the input batch's price per ton. GI price = GR price.
+- Goods Issue qty = total of all output lines, so GI value = GR value.
+- A WIP's Goods Issue and Goods Receipt post in **one** Service Layer `$batch` changeset: both or neither.
+- Every SAP document carries a marker like `[PRD-WIP-12]` in Comments. A retry looks for it in SAP first, so a
+  timeout can never post twice.
+- Output batches follow the SMS numbering: `JW-011997` -> `JW-011997-A, -B ...`; second stage `JW-011997-A1 ...`.
+  Coil no., mother coil, heat no., TC no., grade, size and pieces are written onto each new batch.
+- Weight = thickness x width x length (mm) x 7.9 x pieces / 1,000,000,000, rounded on the line total.
+
+## What's in PRD-02
+
+- **Group look and sign-in.** Same logo, colours and font as the group portal. With `[sso] secret` set, people
+  open Production from app.thebharatsteelgroup.com and are signed in without a password (first visit creates
+  a *viewer* account; an admin raises the role under Users). Username/password login still works.
+- **Shop floor screen** at `/floor`, made for a tablet on the line: pick the machine, tap the job, tap the
+  time buttons (setting, cutting, breakdown), count pieces with + / - buttons, enter scrap, post. It refuses to
+  post more than the coil balance. A finished entry shows the new batch numbers and a print button.
+- **Stock in SAP** (live batch stock with coil no., size, price), **Production register** (yield, scrap, run
+  time and tons per run hour by machine, CSV download), printable **job card** and **production slip**.
+- **Posting switch.** `[service_layer] enabled = no` keeps the app reading live SAP while every Post button stays
+  off. Entries are saved as drafts and can be posted later from the office screen once posting is switched on.
+- **Connection check** under System: app database, SAP read login, Service Layer, sign-in, cookies; each with
+  what to do if it fails.
+- Upgrading from PRD-01 keeps all data; new columns are added on start.
+
+## Online demo on Vercel + Neon (PRD-03)
+
+The same code also runs on Vercel with a Neon Postgres database, in demo mode (sample SAP data), so
+the screens can be used and reviewed from any phone, tablet or PC before SAP is connected.
+
+- `api/index.py` + `vercel.json` (region `sin1`, next to Neon Singapore). Settings come from Vercel
+  environment variables instead of config.ini:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | Neon connection string (Connection details -> pooled) |
+| `SECRET_KEY` | any random text, 32+ characters |
+| `ADMIN_PASSWORD` | password for the first `admin` login (the site refuses to start without it) |
+| `PRODAPP_MODE` | `mock` |
+| `SSO_SECRET` | optional, from the group portal, for sign-in from app.thebharatsteelgroup.com |
+
+- Demo SAP stock is kept in the Neon database, so every Vercel instance shows the same stock and
+  postings survive restarts. Uploaded attachments are not kept on Vercel.
+- Vercel cannot reach the SAP server, so live SAP mode stays on the server install below.
+- Deploy: `push.bat` in this folder commits and pushes to GitHub `BSC23609/bsc-production`; Vercel
+  builds every push to `main`. `config.ini` and `data\` are never pushed (.gitignore).
+
+## Where things stand (21 Dec 2026)
+
+Nothing on the SAP side is confirmed yet, so run it in this order:
+
+| Stage | config.ini | Needs | What works |
+| --- | --- | --- | --- |
+| 1. Trial | `mode = mock` | nothing | everything, on sample data |
+| 2. Live reading | `mode = live`, `[service_layer] enabled = no` | the read-only SQL login (step 2 below, you can do it yourselves) | real coils and stock, work orders, shop-floor drafts, reports. No postings. |
+| 3. Live posting | `[service_layer] enabled = yes` | Service Layer running on the SAP server + `PRODAPP` SAP user (Vestrics) | full production posting |
+| 4. Outside access | `secure_cookies = yes` | outbound port 7844 from the server (CtrlS) + tunnel hostname | tablets and phones off the office network, group sign-in |
+
+The server sits in the CtrlS data centre, so until stage 4 the app opens only inside the RDP session
+(`http://localhost:8077` in the server's browser). Stages 1 to 3 can all be tried that way.
+
+## Install on the SAP server (10.10.250.13)
+
+1. Copy this folder to `C:\BSC Apps\bsc-production`.
+2. In SSMS (as sa) open `setup_database.sql`, change the two passwords, run it.
+   It creates the app's own database `BSC_PRODUCTION` and a **read-only** login on `BSC_FINAL`.
+3. In SAP, create a user for the app (e.g. `PRODAPP`) with a licence that can post inventory documents,
+   authorised for Goods Issue, Goods Receipt, Inventory Transfer and Transfer Request.
+4. PowerShell as Administrator, in the folder: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`
+   First run creates `config.ini` and opens it. Fill it in (keep `mode = mock` for the first trial), save, run setup.ps1 again.
+5. Open `http://localhost:8077`, log in as `admin` / `admin123`, change the password, add users.
+
+## Going live
+
+1. Point `config.ini` at a **test copy** of the company first (restore BSC_FINAL as BSC_TEST, set
+   `database` and `company_db` to BSC_TEST), `mode = live`.
+2. Run `.venv\Scripts\python.exe -m app.check_sap` - read-only check of every query, the Service Layer login,
+   the scrap/end-cut items and the offset account. Posts nothing.
+3. Enter a few real jobs on BSC_TEST and compare the GI/GR with what SMS posts for the same coils.
+4. Switch `database` / `company_db` to BSC_FINAL, restart the task (`Restart-ScheduledTask` or re-run setup.ps1).
+5. Cut over one line at a time; finish open SMS schedules in SMS.
+
+## Remote access (Cloudflare tunnel)
+
+The tunnel needs the server to reach Cloudflare **outbound** on TCP and UDP port **7844**
+(`region1.v2.argotunnel.com`, `region2.v2.argotunnel.com`) and TCP 443 (`api.cloudflare.com`,
+`update.argotunnel.com`). Nothing inbound is opened. Add to the cloudflared config, then set `secure_cookies = yes`:
+
+```yaml
+ingress:
+  - hostname: production.bharatsteels.in
+    service: http://localhost:8077
+```
+
+## Group portal sign-in
+
+1. Deploy the hub change in `hub-patch/` (adds the Production tile, key `production`, identity = email).
+2. In the hub: Admin -> Apps -> Production -> switch to *Single sign-on*, copy the secret.
+3. Put it in `config.ini` under `[sso] secret`, restart the app.
+4. Under Users, fill each person's work email so the portal sign-in lands on their existing account and role.
+
+## Shop floor tablets
+
+Once the tunnel is up (stage 4), open `https://production.bharatsteels.in/floor`, sign in with a *production* role user, and use the browser's *Add to Home screen* so it opens full screen.
+Give each line its own login if you want the register to show who entered what.
+
+## Day-to-day
+
+- Logs: `logs\server.log`. Every SAP call (sent / received) is in the app under **SAP posting log**.
+- A posting marked **Uncertain** means SAP did not reply. Do not re-enter it; press **Retry** - it checks SAP first.
+- Roles: admin, planner, production, quality, stores, accounts, viewer.
+- Demo mode (`mode = mock`) uses sample batches from BSC_FINAL and posts nothing to SAP.
+- Tests: `.venv\Scripts\python.exe -m pytest` (needs `pip install pytest`).
+- Build: see the footer of any page (PRD-02).

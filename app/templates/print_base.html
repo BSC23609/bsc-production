@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><link rel="icon" href="/static/img/favicon.png"><title>{% block title %}{% endblock %}</title>
+<style>
+@page { size: A4; margin: 12mm; }
+* { box-sizing: border-box; }
+body { font: 12px/1.4 Arial, Helvetica, sans-serif; color: #111; margin: 0; padding: 16px; }
+.bar { display: flex; gap: 10px; margin-bottom: 14px; } .bar button { font: 600 14px Arial; padding: 8px 18px; border-radius: 6px; border: 1px solid #0b6cb0; background: #0b6cb0; color: #fff; cursor: pointer; }
+.hd { display: flex; align-items: center; border-bottom: 2px solid #061A40; padding-bottom: 8px; margin-bottom: 10px; }
+.hd img { height: 42px; } .hd .ttl { margin-left: auto; text-align: right; } .hd h1 { margin: 0; font-size: 20px; color: #061A40; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid #999; border-right: 0; border-bottom: 0; margin-bottom: 10px; }
+.grid div { border-right: 1px solid #999; border-bottom: 1px solid #999; padding: 5px 7px; min-height: 36px; }
+.grid span { display: block; font-size: 10px; color: #555; text-transform: uppercase; } .grid b { font-size: 13px; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 10px; } th, td { border: 1px solid #999; padding: 5px 6px; text-align: left; }
+th { background: #eef2f7; font-size: 11px; } td.n, th.n { text-align: right; } td.blank { height: 26px; }
+h2 { font-size: 13px; margin: 12px 0 6px; color: #061A40; }
+.sign { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 30px; } .sign div { border-top: 1px solid #333; padding-top: 4px; text-align: center; font-size: 11px; }
+.foot { margin-top: 14px; font-size: 10px; color: #666; }
+@media print { .bar { display: none; } body { padding: 0; } }
+</style></head>
+<body>
+<div class="bar"><button onclick="window.print()">Print</button><button onclick="window.close()" style="background:#fff;color:#0b6cb0">Close</button></div>
+<div class="hd"><img src="/static/img/bsc-logo.png" alt="Bharat Steel (Chennai) Pvt. Ltd."><div class="ttl">{% block head %}{% endblock %}</div></div>
+{% block content %}{% endblock %}
+<div class="foot">Printed {{ printed.strftime('%d-%m-%Y %H:%M') }} by {{ user.name }} · BSC Production {{ BUILD }}</div>
+</body></html>

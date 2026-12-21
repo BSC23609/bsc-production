@@ -1,0 +1,20 @@
+{% extends "floor_base.html" %}
+{% block title %}Machines{% endblock %}
+{% block content %}
+<h1 class="fh">Choose your machine</h1>
+<div class="tiles">
+{% for m in machines %}
+  <a class="tile" href="/floor/m/{{ m.id }}" {% if m.colour %}style="--accent: {{ m.colour }}"{% endif %}>
+    <span class="tcode">{{ m.code }}</span>
+    <span class="tname">{{ m.name }}</span>
+    <span class="tmeta"><b>{{ counts.get(m.id, 0) }}</b> job{{ '' if counts.get(m.id, 0) == 1 else 's' }} waiting
+      {% if drafts.get(m.id) %}<em>{{ drafts[m.id] }} not posted</em>{% endif %}</span>
+  </a>
+{% endfor %}
+{% if unassigned %}
+  <a class="tile muted-tile" href="/floor/m/0"><span class="tcode">?</span><span class="tname">No machine set</span>
+    <span class="tmeta"><b>{{ unassigned }}</b> job{{ '' if unassigned == 1 else 's' }}</span></a>
+{% endif %}
+</div>
+{% if not machines %}<p class="muted">No machines yet. Add them under Planning, Machines in the office view.</p>{% endif %}
+{% endblock %}

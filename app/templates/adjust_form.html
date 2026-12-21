@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import batch_picker %}
+{% block content %}
+<div class="head"><h1>New weight adjustment</h1></div>
+<form method="post" action="/adjust/save" class="card" style="max-width:780px" x-data="batchBinForm()">
+  <div x-data="{whs: '11'}" class="grid g3">
+    <div><label>Warehouse</label><input x-model="whs"></div>
+    <div style="grid-column:span 2"><label class="req">Batch</label>{{ batch_picker("choose(b)", "whs") }}</div>
+  </div>
+  <template x-if="b"><div class="note" style="margin-top:12px">
+    <b x-text="b.batch"></b> &middot; <span x-text="b.item_name"></span> &middot; whs <span x-text="b.whs"></span> &middot;
+    stock <span x-text="fmt3(b.on_hand)"></span> t &middot; Rs <span x-text="Number(b.price).toLocaleString('en-IN')"></span>/t</div></template>
+  <template x-if="b"><div>
+    <input type="hidden" name="item_code" :value="b.item_code"><input type="hidden" name="batch" :value="b.batch">
+    <input type="hidden" name="whs" :value="b.whs"><input type="hidden" name="bin_code" :value="bin_code"></div></template>
+  <div class="grid g3" style="margin-top:12px" x-data="{act: ''}">
+    <div><label>Bin</label><select name="bin_abs" x-model="bin_abs" @change="pickBin()"><option value="0">-</option>
+      <template x-for="x in bins"><option :value="x.abs" x-text="`${x.code} (${fmt3(x.qty)} t)`"></option></template></select></div>
+    <div><label class="req">Weighment weight (t)</label><input name="actual_qty" x-model="act" inputmode="decimal" required></div>
+    <div><label>Difference</label><input readonly :value="act ? (r3(act - binQty()) > 0 ? '+' : '') + fmt3(r3(act - binQty())) + ' t ' + (r3(act - binQty()) > 0 ? '(Goods Receipt)' : '(Goods Issue)') : ''"></div>
+  </div>
+  <div style="height:10px"></div><label>Reason</label><input name="reason" placeholder="e.g. AR invoice weighment 6.8 t vs session 6.5 t">
+  <div style="height:14px"></div><div class="actions"><button class="btn" onclick="return confirm('Post this adjustment to SAP?')">Post to SAP</button><a class="btn sec" href="/adjust">Back</a></div>
+</form>
+{% endblock %}

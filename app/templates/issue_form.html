@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Material issue &middot; {{ wo.doc_no }}</h1>
+  <div class="muted">Same warehouse and bin = the coil is reserved for this work order (nothing posted).
+    A different warehouse or bin = a Stock Transfer is posted in SAP. Consumption is posted later, at WIP completion.</div></div></div>
+<form method="post" action="/issue/save" class="card" style="max-width:760px"
+      x-data="whsBin('{{ 52 if wo.wo_type == 'SUB' else wo.input_whs }}')" x-init="init()">
+  <input type="hidden" name="wo_id" value="{{ wo.id }}">
+  <dl class="kv"><dt>Batch</dt><dd>{{ wo.input_batch }} &middot; {{ wo.input_item }} {{ wo.input_item_name }}</dd>
+    <dt>From</dt><dd>Whs {{ wo.input_whs }} {{ wo.input_bin_code }}</dd>
+    <dt>SAP stock</dt><dd>{{ stock.on_hand|qty if stock else '?' }} t</dd></dl>
+  <div style="height:12px"></div>
+  {% if indents %}<label>Against indent</label><select name="indent_id"><option value="">-</option>
+    {% for i in indents %}<option value="{{ i.id }}">{{ i.doc_no }} &rarr; {{ i.to_whs }} ({{ i.qty|qty }} t, SAP {{ i.sap_num }})</option>{% endfor %}</select><div style="height:10px"></div>{% endif %}
+  <div class="grid g3">
+    <div><label class="req">To warehouse</label><input name="to_whs" x-model="whs" @change="changed()" required></div>
+    <div><label>To bin</label><select name="to_bin_abs" x-model="bin_abs" @change="pickBin()"><option value="0">-</option>
+      <template x-for="b in bins"><option :value="b.abs" x-text="b.code"></option></template></select>
+      <input type="hidden" name="to_bin_code" :value="bin_code"></div>
+    <div><label class="req">Quantity (t)</label><input name="qty" inputmode="decimal" value="{{ stock.on_hand if stock else '' }}" required></div>
+  </div>
+  <div style="height:10px"></div><label>Remarks</label><input name="remarks">
+  <div style="height:14px"></div><div class="actions"><button class="btn">Issue</button><a class="btn sec" href="/wo/{{ wo.id }}">Back</a></div>
+</form>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "print_base.html" %}
+{% block title %}Production slip {{ wip.doc_no }}{% endblock %}
+{% block head %}<h1>PRODUCTION SLIP</h1><b>{{ wip.doc_no }}</b> · {{ wip.status }}{% endblock %}
+{% block content %}
+<div class="grid">
+  <div><span>Date</span><b>{{ wip.wip_date|dt }}</b></div>
+  <div><span>Work order</span><b>{{ wo.doc_no }}</b></div>
+  <div><span>Machine</span><b>{{ wip.machine.code if wip.machine else '' }}</b></div>
+  <div><span>Operator</span><b>{{ wip.operator.name if wip.operator else '' }}</b></div>
+  <div><span>Input batch</span><b>{{ wip.input_batch }}</b></div>
+  <div><span>Coil no.</span><b>{{ wo.coil_no }}</b></div>
+  <div><span>Consumed</span><b>{{ wip.input_qty|qty }} t</b></div>
+  <div><span>Run time</span><b>{{ run }}</b></div>
+  <div><span>SAP goods issue</span><b>{{ wip.gi_num or '' }}</b></div>
+  <div><span>SAP goods receipt</span><b>{{ wip.gr_num or '' }}</b></div>
+  <div style="grid-column: span 2"><span>Customer</span><b>{{ wo.card_name }}</b></div>
+</div>
+<table><tr><th>Batch</th><th>Type</th><th>Item</th><th class="n">T × W × L</th><th class="n">Pcs</th><th class="n">Tons</th><th>Whs / bin</th></tr>
+{% for o in wip.outputs %}<tr><td><b>{{ o.batch_no or '(on posting)' }}</b></td><td>{{ o.kind }}</td><td>{{ o.item_code }}<br><small>{{ o.item_name }}</small></td>
+  <td class="n">{% if o.thick %}{{ o.thick|n }} × {{ o.width|n }}{% if o.length %} × {{ o.length|n }}{% endif %}{% endif %}</td>
+  <td class="n">{{ o.pcs|int if o.pcs else '' }}</td><td class="n">{{ o.qty|qty }}</td><td>{{ o.out_whs }} {{ o.out_bin_code }}</td></tr>{% endfor %}
+<tr><td colspan="5"><b>Total</b></td><td class="n"><b>{{ (wip.outputs|sum(attribute='qty'))|qty }}</b></td><td></td></tr>
+</table>
+<div class="sign"><div>Operator</div><div>Shift in-charge</div><div>Stores</div></div>
+{% endblock %}

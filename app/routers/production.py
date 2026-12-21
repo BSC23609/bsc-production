@@ -1,0 +1,612 @@
+"""BOM, work orders, indent, issue, WIP, quality, weight adjustment, attachments."""
+from __future__ import annotations
+
+import os
+import re
+import uuid
+from datetime import date
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from .. import services
+from ..calc import line_weight, r3
+from ..config import settings
+from ..db import get_db, next_no
+from ..models import (Attachment, Bom, BomOutput, Machine, MaterialIndent, MaterialIssue, Operator, ProcessType,
+                      Quality, StopReason, WeightAdjustment, Wip, WoOutput, WoStage, WorkOrder)
+from ..posting import audit
+from ..sap import get_sap
+from ..security import can, current_user, need
+from ..web import back, flash, fint, fnum, form_rows, render
+
+router = APIRouter()
+BizError = services.BizError
+
+
+def _masters(db):
+    return dict(
+        process_types=db.execute(select(ProcessType).where(ProcessType.active).order_by(ProcessType.seq)).scalars().all(),
+        machines=db.execute(select(Machine).where(Machine.active).order_by(Machine.code)).scalars().all(),
+        operators=db.execute(select(Operator).where(Operator.active).order_by(Operator.name)).scalars().all(),
+        stop_reasons=db.execute(select(StopReason).where(StopReason.active).order_by(StopReason.name)).scalars().all(),
+    )
+
+
+def _attachments(db, doc_type, doc_id):
+    return db.execute(select(Attachment).where(Attachment.doc_type == doc_type, Attachment.doc_id == doc_id)
+                      .order_by(Attachment.id)).scalars().all()
+
+
+def _posting_msg(request, res, what):
+    if res["ok"]:
+        nums = ", ".join(f"{ {'gi': 'Goods Issue', 'gr': 'Goods Receipt', 'wtr': 'Transfer', 'wtq': 'Transfer Request'}[k]} {v[1]}"
+                         for k, v in res["docs"].items())
+        flash(request, f"{what} posted to SAP{': ' + nums if nums else ''}.")
+    elif res["uncertain"]:
+        flash(request, f"SAP did not confirm the posting ({res['error']}). Do NOT re-enter it; use Retry, which "
+                       "checks SAP first.", "warn")
+    else:
+        flash(request, f"SAP rejected the posting: {res['error']}", "err")
+
+
+# ====================================================================== BOM
+@router.get("/bom")
+def bom_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(Bom).order_by(Bom.id.desc())).scalars().all()
+    return render(request, "bom_list.html", user, rows=rows)
+
+
+@router.get("/bom/new")
+@router.get("/bom/{bid}/edit")
+def bom_form(request: Request, bid: int | None = None, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    bom = db.get(Bom, bid) if bid else None
+    data = {"outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade", "thick", "width", "length",
+                                                       "qty", "uom", "remarks")} for o in (bom.outputs if bom else [])]}
+    inp = {"code": bom.input_item, "name": bom.input_item_name, "grade": bom.grade, "thick": bom.thick or "",
+           "width": bom.width or ""} if bom else {"code": "", "name": "", "grade": "", "thick": "", "width": ""}
+    return render(request, "bom_form.html", user, bom=bom, data=data, inp=inp, **_masters(db))
+
+
+@router.post("/bom/save")
+async def bom_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    f = await request.form()
+    bom = db.get(Bom, int(f["id"])) if f.get("id") else None
+    if not f.get("input_item"):
+        flash(request, "Pick the input item.", "err")
+        return back("/bom/new")
+    rows = [r for r in form_rows(f, "out") if r.get("item_code")]
+    if not rows:
+        flash(request, "Add at least one output item.", "err")
+        return back(f"/bom/{bom.id}/edit" if bom else "/bom/new")
+    for r in rows:
+        if fnum(r.get("thick")) < 0 or fnum(r.get("width")) < 0:
+            flash(request, "Thickness and width cannot be negative.", "err")
+            return back("/bom/new")
+    if bom is None:
+        bom = Bom(doc_no=next_no(db, "BOM"), input_item="", created_by=user.username)
+        db.add(bom)
+    bom.name = (f.get("name") or "")[:120]
+    bom.input_item, bom.input_item_name = f["input_item"], (f.get("input_item_name") or "")[:200]
+    bom.grade, bom.thick, bom.width = f.get("grade") or "", fnum(f.get("thick")), fnum(f.get("width"))
+    bom.process_type_id = fint(f.get("process_type_id")) or None
+    bom.machine_id = fint(f.get("machine_id")) or None
+    bom.to_whs = f.get("to_whs") or settings.default_output_whs
+    bom.input_qty = fnum(f.get("input_qty"))
+    bom.remarks = (f.get("remarks") or "")[:250]
+    bom.active = f.get("active", "on") == "on"
+    bom.outputs.clear()
+    for i, r in enumerate(rows, start=1):
+        bom.outputs.append(BomOutput(line_no=i, item_code=r["item_code"], item_name=r.get("item_name") or "",
+                                     grade=r.get("grade") or "", thick=fnum(r.get("thick")), width=fnum(r.get("width")),
+                                     length=fnum(r.get("length")), qty=fnum(r.get("qty")), uom=r.get("uom") or "MTS",
+                                     remarks=(r.get("remarks") or "")[:250]))
+    db.commit()
+    flash(request, f"BOM {bom.doc_no} saved.")
+    return back("/bom")
+
+
+# ====================================================================== work orders
+@router.get("/wo")
+def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    st, ty, q = (request.query_params.get(k, "") for k in ("status", "type", "q"))
+    s = select(WorkOrder).order_by(WorkOrder.id.desc()).limit(300)
+    if st:
+        s = s.where(WorkOrder.status == st)
+    if ty:
+        s = s.where(WorkOrder.wo_type == ty)
+    if q:
+        like = f"%{q}%"
+        s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.input_batch.like(like), WorkOrder.coil_no.like(like),
+                        WorkOrder.card_name.like(like), WorkOrder.input_item_name.like(like)))
+    return render(request, "wo_list.html", user, rows=db.execute(s).scalars().all(), status=st, type=ty, q=q)
+
+
+def _wo_json(wo):
+    if not wo:
+        return {"wo_type": "MTS", "outputs": [], "stages": []}
+    return {
+        "wo_type": wo.wo_type, "bom_id": wo.bom_id or "",
+        "input": {"item_code": wo.input_item, "item_name": wo.input_item_name, "batch": wo.input_batch,
+                  "abs_entry": wo.input_batch_abs, "whs": wo.input_whs, "coil_no": wo.coil_no,
+                  "mother_coil": wo.mother_coil, "heat_no": wo.heat_no, "tc_no": wo.tc_no, "grade": wo.grade,
+                  "thick": wo.thick, "width": wo.width, "on_hand": wo.planned_qty},
+        "bin_abs": wo.input_bin_abs, "bin_code": wo.input_bin_code, "planned_qty": wo.planned_qty,
+        "so": {"entry": wo.so_entry, "num": wo.so_num, "line": wo.so_line, "card_code": wo.card_code,
+               "card_name": wo.card_name} if wo.so_entry else None,
+        "card_code": wo.card_code, "card_name": wo.card_name,
+        "stages": [{"process_type_id": s.process_type_id, "priority": s.priority} for s in wo.stages],
+        "outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade", "thick", "width", "length",
+                                                 "planned_pcs", "planned_qty", "out_whs", "out_bin_abs", "out_bin_code")}
+                    for o in wo.outputs],
+    }
+
+
+@router.get("/wo/new")
+@router.get("/wo/{wid}/edit")
+def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    wo = db.get(WorkOrder, wid) if wid else None
+    if wo and wo.status != "Planning":
+        flash(request, "A released work order cannot be changed.", "err")
+        return back(f"/wo/{wo.id}")
+    boms = db.execute(select(Bom).where(Bom.active).order_by(Bom.id.desc())).scalars().all()
+    bom_json = {b.id: {"input_item": b.input_item, "process_type_id": b.process_type_id, "machine_id": b.machine_id,
+                       "to_whs": b.to_whs, "outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade",
+                                                                                   "thick", "width", "length", "qty")}
+                                                       for o in b.outputs]} for b in boms}
+    data = _wo_json(wo)
+    # second-stage (SFG -> FG) shortcut: /wo/new?from_batch=..&item=..&whs=..&root=..
+    qp = request.query_params
+    if not wo and qp.get("from_batch"):
+        b = get_sap().batch(qp.get("item", ""), qp["from_batch"], qp.get("whs", ""))
+        if b:
+            data["input"] = b
+            data["planned_qty"] = b["on_hand"]
+            data["root_wo_id"] = fint(qp.get("root"))
+    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, **_masters(db))
+
+
+@router.post("/wo/save")
+async def wo_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    f = await request.form()
+    wo = db.get(WorkOrder, int(f["id"])) if f.get("id") else None
+    if wo and wo.status != "Planning":
+        flash(request, "A released work order cannot be changed.", "err")
+        return back(f"/wo/{wo.id}")
+    errs = []
+    if f.get("wo_type") not in ("MTS", "MTO", "JOB", "SUB"):
+        errs.append("Pick the production type.")
+    if not f.get("input_item") or not f.get("input_batch") or not f.get("input_whs"):
+        errs.append("Pick the input batch.")
+    rows = [r for r in form_rows(f, "out") if r.get("item_code")]
+    if not rows:
+        errs.append("Add at least one output item.")
+    if f.get("wo_type") == "MTO" and not f.get("so_entry"):
+        errs.append("Make to Order needs a sales order line.")
+    if errs:
+        flash(request, " ".join(errs), "err")
+        return back(f"/wo/{wo.id}/edit" if wo else "/wo/new")
+    if wo is None:
+        wo = WorkOrder(doc_no=next_no(db, "WO"), wo_type=f["wo_type"], input_item="", input_batch="", input_whs="",
+                       plant=settings.plant, created_by=user.username)
+        db.add(wo)
+    wo.wo_type = f["wo_type"]
+    wo.bom_id = fint(f.get("bom_id")) or None
+    wo.process_type_id = fint(f.get("process_type_id")) or None
+    wo.machine_id = fint(f.get("machine_id")) or None
+    wo.operator_id = fint(f.get("operator_id")) or None
+    wo.priority = fint(f.get("priority"), 1)
+    wo.input_item, wo.input_item_name = f["input_item"], (f.get("input_item_name") or "")[:200]
+    wo.input_batch, wo.input_batch_abs = f["input_batch"], fint(f.get("input_batch_abs"))
+    wo.input_whs = f["input_whs"]
+    wo.input_bin_abs, wo.input_bin_code = fint(f.get("input_bin_abs")), f.get("input_bin_code") or ""
+    for k in ("coil_no", "mother_coil", "heat_no", "tc_no", "grade"):
+        setattr(wo, k, (f.get(k) or "")[:100])
+    wo.thick, wo.width, wo.planned_qty = fnum(f.get("thick")), fnum(f.get("width")), fnum(f.get("planned_qty"))
+    wo.card_code, wo.card_name = (f.get("card_code") or "")[:30], (f.get("card_name") or "")[:120]
+    wo.so_entry, wo.so_num, wo.so_line = fint(f.get("so_entry")), fint(f.get("so_num")), fint(f.get("so_line"), -1)
+    wo.root_wo_id = fint(f.get("root_wo_id")) or None
+    wo.remarks = (f.get("remarks") or "")[:500]
+    wo.outputs.clear()
+    for i, r in enumerate(rows, start=1):
+        pcs, t, w, l = fnum(r.get("planned_pcs")), fnum(r.get("thick")), fnum(r.get("width")), fnum(r.get("length"))
+        qty = fnum(r.get("planned_qty")) or (line_weight(t, w, l, pcs, settings.density) if pcs and l else 0)
+        wo.outputs.append(WoOutput(line_no=i, item_code=r["item_code"], item_name=r.get("item_name") or "",
+                                   grade=r.get("grade") or "", thick=t, width=w, length=l, planned_pcs=pcs,
+                                   planned_qty=r3(qty), out_whs=r.get("out_whs") or settings.default_output_whs,
+                                   out_bin_abs=fint(r.get("out_bin_abs")), out_bin_code=r.get("out_bin_code") or ""))
+    wo.stages.clear()
+    for r in form_rows(f, "stage"):
+        if r.get("on") and fint(r.get("process_type_id")):
+            wo.stages.append(WoStage(process_type_id=fint(r["process_type_id"]), priority=fint(r.get("priority"), 1)))
+    db.commit()
+    flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
+    return back(f"/wo/{wo.id}")
+
+
+@router.get("/wo/{wid}")
+def wo_view(wid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    wo = db.get(WorkOrder, wid) or _404()
+    wips = db.execute(select(Wip).where(Wip.wo_id == wid).order_by(Wip.id)).scalars().all()
+    issues = db.execute(select(MaterialIssue).where(MaterialIssue.wo_id == wid).order_by(MaterialIssue.id)).scalars().all()
+    indents = db.execute(select(MaterialIndent).where(MaterialIndent.wo_id == wid)
+                         .order_by(MaterialIndent.id)).scalars().all()
+    children = db.execute(select(WorkOrder).where(WorkOrder.root_wo_id == wid)).scalars().all()
+    root = db.get(WorkOrder, wo.root_wo_id) if wo.root_wo_id else None
+    stock = None
+    try:
+        stock = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs)
+    except Exception as e:
+        flash(request, f"Could not read SAP stock: {e}", "warn")
+    return render(request, "wo_view.html", user, wo=wo, wips=wips, issues=issues, indents=indents, stock=stock,
+                  children=children, root=root, files=_attachments(db, "WO", wid))
+
+
+def _404():
+    raise HTTPException(404, "Not found")
+
+
+@router.post("/wo/{wid}/{action}")
+def wo_action(wid: int, action: str, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    wo = db.get(WorkOrder, wid) or _404()
+    if not can(user, "plan"):
+        raise HTTPException(403)
+    try:
+        if action == "release":
+            services.release_wo(db, get_sap(), wo, user.username)
+            msg = f"{wo.doc_no} released. The plan is now locked."
+        elif action == "cancel":
+            services.cancel_wo(db, wo, user.username)
+            msg = f"{wo.doc_no} cancelled."
+        elif action == "close":
+            services.close_wo(db, wo, user.username)
+            msg = f"{wo.doc_no} closed."
+        else:
+            raise HTTPException(404)
+        db.commit()
+        flash(request, msg)
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+    return back(f"/wo/{wid}")
+
+
+# ====================================================================== indent (job work) and issue
+@router.get("/indent/new")
+def indent_form(request: Request, wo: int, user=Depends(need("issue")), db: Session = Depends(get_db)):
+    w = db.get(WorkOrder, wo) or _404()
+    return render(request, "indent_form.html", user, wo=w)
+
+
+@router.post("/indent/save")
+async def indent_save(request: Request, user=Depends(need("issue")), db: Session = Depends(get_db)):
+    f = await request.form()
+    wo = db.get(WorkOrder, fint(f.get("wo_id"))) or _404()
+    if wo.status not in ("Released", "In Production"):
+        flash(request, "Release the work order first.", "err")
+        return back(f"/wo/{wo.id}")
+    qty, to_whs = fnum(f.get("qty")), (f.get("to_whs") or "").strip()
+    if qty <= 0 or not to_whs:
+        flash(request, "Quantity and destination warehouse are required.", "err")
+        return back(f"/indent/new?wo={wo.id}")
+    ind = MaterialIndent(doc_no=next_no(db, "IND"), wo_id=wo.id, wo=wo, item_code=wo.input_item,
+                         batch=wo.input_batch, from_whs=wo.input_whs, to_whs=to_whs, qty=r3(qty),
+                         remarks=(f.get("remarks") or "")[:250], created_by=user.username)
+    db.add(ind)
+    db.flush()
+    res = services.post_indent(db, get_sap(), ind, user.username)
+    db.commit()
+    _posting_msg(request, res, f"Indent {ind.doc_no}")
+    return back(f"/wo/{wo.id}")
+
+
+@router.get("/indent/{iid}")
+def indent_view(iid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    ind = db.get(MaterialIndent, iid) or _404()
+    return back(f"/wo/{ind.wo_id}")
+
+
+@router.get("/issue/new")
+def issue_form(request: Request, wo: int, user=Depends(need("issue")), db: Session = Depends(get_db)):
+    w = db.get(WorkOrder, wo) or _404()
+    indents = db.execute(select(MaterialIndent).where(MaterialIndent.wo_id == wo, MaterialIndent.status == "Posted")
+                         ).scalars().all()
+    stock = get_sap().batch(w.input_item, w.input_batch, w.input_whs)
+    return render(request, "issue_form.html", user, wo=w, indents=indents, stock=stock)
+
+
+@router.post("/issue/save")
+async def issue_save(request: Request, user=Depends(need("issue")), db: Session = Depends(get_db)):
+    f = await request.form()
+    wo = db.get(WorkOrder, fint(f.get("wo_id"))) or _404()
+    if wo.status not in ("Released", "In Production"):
+        flash(request, "Release the work order first.", "err")
+        return back(f"/wo/{wo.id}")
+    ind = db.get(MaterialIndent, fint(f.get("indent_id"))) if f.get("indent_id") else None
+    to_whs = (f.get("to_whs") or (ind.to_whs if ind else wo.input_whs)).strip()
+    iss = MaterialIssue(doc_no=next_no(db, "ISS"), wo_id=wo.id, wo=wo, indent_id=ind.id if ind else None,
+                        item_code=wo.input_item, batch=wo.input_batch, from_whs=wo.input_whs,
+                        from_bin_abs=wo.input_bin_abs, from_bin_code=wo.input_bin_code, to_whs=to_whs,
+                        to_bin_abs=fint(f.get("to_bin_abs")), to_bin_code=f.get("to_bin_code") or "",
+                        qty=r3(fnum(f.get("qty"))), remarks=(f.get("remarks") or "")[:250], created_by=user.username)
+    if iss.qty <= 0:
+        flash(request, "Enter the quantity to issue.", "err")
+        return back(f"/issue/new?wo={wo.id}")
+    db.add(iss)
+    db.flush()
+    try:
+        res = services.post_issue(db, get_sap(), iss, user.username)
+        db.commit()
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+        return back(f"/issue/new?wo={wo.id}")
+    if iss.status == "Reserved":
+        flash(request, f"{iss.doc_no}: batch {iss.batch} reserved for {wo.doc_no} (no SAP posting, location unchanged).")
+    else:
+        _posting_msg(request, res, f"Issue {iss.doc_no}")
+    return back(f"/wo/{wo.id}")
+
+
+@router.get("/issue/{iid}")
+def issue_view(iid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    iss = db.get(MaterialIssue, iid) or _404()
+    return back(f"/wo/{iss.wo_id}")
+
+
+# ====================================================================== WIP
+@router.get("/wip")
+def wip_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    st, q = request.query_params.get("status", ""), request.query_params.get("q", "")
+    s = select(Wip).order_by(Wip.id.desc()).limit(300)
+    if st:
+        s = s.where(Wip.status == st)
+    if q:
+        like = f"%{q}%"
+        s = s.where(or_(Wip.doc_no.like(like), Wip.input_batch.like(like)))
+    return render(request, "wip_list.html", user, rows=db.execute(s).scalars().all(), status=st, q=q)
+
+
+@router.post("/wip/new")
+def wip_new(request: Request, wo: int, user=Depends(need("wip")), db: Session = Depends(get_db)):
+    w = db.get(WorkOrder, wo) or _404()
+    try:
+        wip = services.new_wip_for(db, w, user.username)
+        services.set_wip_outputs(wip, services.default_wip_rows(w))
+        db.commit()
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+        return back(f"/wo/{wo}")
+    return back(f"/wip/{wip.id}/edit")
+
+
+@router.get("/wip/{wid}/edit")
+def wip_form(wid: int, request: Request, user=Depends(need("wip")), db: Session = Depends(get_db)):
+    wip = db.get(Wip, wid) or _404()
+    if wip.status not in ("Draft", "Failed"):
+        return back(f"/wip/{wid}")
+    blank0 = lambda v: "" if v in (0, 0.0, None) else v  # noqa: E731
+    data = {"outputs": [{c: (blank0(getattr(o, c)) if c in ("thick", "width", "length", "pcs", "qty") else getattr(o, c))
+                         for c in ("wo_output_id", "kind", "item_code", "item_name", "grade", "thick", "width", "length",
+                                   "pcs", "qty", "out_whs", "out_bin_abs", "out_bin_code")}
+                        for o in wip.outputs if o.kind != "endcut"],
+            "density": settings.density, "scrap_item": settings.scrap_item, "defective_item": settings.defective_item}
+    pv = None
+    try:
+        pv = services.preview_wip(db, get_sap(), wip)
+    except Exception as e:
+        flash(request, f"Could not read SAP: {e}", "warn")
+    return render(request, "wip_form.html", user, wip=wip, wo=wip.wo, data=data, pv=pv, **_masters(db))
+
+
+TIME_FIELDS = ("machine_start", "setting_start", "setting_end", "process_start", "process_end", "machine_end",
+               "breakdown_start", "breakdown_end")
+
+
+@router.post("/wip/{wid}/save")
+async def wip_save(wid: int, request: Request, user=Depends(need("wip")), db: Session = Depends(get_db)):
+    wip = db.get(Wip, wid) or _404()
+    f = await request.form()
+    try:
+        wip.wip_date = date.fromisoformat(f.get("wip_date")) if f.get("wip_date") else date.today()
+        wip.machine_id = fint(f.get("machine_id")) or None
+        wip.operator_id = fint(f.get("operator_id")) or None
+        wip.stop_reason_id = fint(f.get("stop_reason_id")) or None
+        wip.shift = (f.get("shift") or "")[:10]
+        for k in TIME_FIELDS:
+            setattr(wip, k, (f.get(k) or "")[:20])
+        wip.fully_used = f.get("fully_used") == "on"
+        wip.remarks = (f.get("remarks") or "")[:500]
+        services.set_wip_outputs(wip, form_rows(f, "out"))
+        if wip.status == "Failed":
+            wip.status = "Draft"
+        db.commit()  # the draft is kept even if posting is refused below
+        if f.get("action") == "post":
+            res = services.post_wip(db, get_sap(), wip, user.username)
+            db.commit()
+            _posting_msg(request, res, f"WIP {wip.doc_no}")
+            return back(f"/wip/{wid}")
+        flash(request, "Draft saved. Check the preview, then Post to SAP.")
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+    except ValueError as e:
+        db.rollback()
+        flash(request, f"Check the entries: {e}", "err")
+    return back(f"/wip/{wid}/edit")
+
+
+@router.get("/wip/{wid}")
+def wip_view(wid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    wip = db.get(Wip, wid) or _404()
+    if wip.status in ("Draft", "Failed") and can(user, "wip"):
+        return back(f"/wip/{wid}/edit")
+    qcs = db.execute(select(Quality).where(Quality.wip_id == wid)).scalars().all()
+    return render(request, "wip_view.html", user, wip=wip, wo=wip.wo, qcs=qcs, files=_attachments(db, "WIP", wid))
+
+
+@router.post("/wip/{wid}/{action}")
+def wip_action(wid: int, action: str, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    wip = db.get(Wip, wid) or _404()
+    sap = get_sap()
+    try:
+        if action == "retry":
+            if not can(user, "wip") and not can(user, "postings"):
+                raise HTTPException(403)
+            res = services.post_wip(db, sap, wip, user.username)
+            db.commit()
+            _posting_msg(request, res, f"WIP {wip.doc_no}")
+        elif action == "cancel":
+            if not can(user, "wip_cancel"):
+                raise HTTPException(403)
+            res = services.cancel_wip(db, sap, wip, user.username)
+            db.commit()
+            _posting_msg(request, res, f"Reversal of {wip.doc_no}")
+        elif action == "batch-fields":
+            ok = services.write_batch_fields(sap, wip)
+            db.commit()
+            flash(request, "Batch fields written to SAP." if ok else wip.error, "ok" if ok else "err")
+        elif action == "delete":
+            if wip.status not in ("Draft", "Failed") or not can(user, "wip"):
+                raise BizError("Only an unposted draft can be deleted.")
+            woid = wip.wo_id
+            audit(db, user.username, "DELETE", "WIP", wip.id, wip.doc_no)
+            db.delete(wip)
+            db.commit()
+            flash(request, "Draft deleted.")
+            return back(f"/wo/{woid}")
+        else:
+            raise HTTPException(404)
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+    return back(f"/wip/{wid}")
+
+
+# ====================================================================== quality
+@router.get("/quality")
+def quality_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    done = select(Quality.wip_id).where(Quality.status == "Posted")
+    pending = db.execute(select(Wip).where(Wip.status == "Posted", ~Wip.id.in_(done)).order_by(Wip.id.desc())
+                         .limit(200)).scalars().all()
+    docs = db.execute(select(Quality).order_by(Quality.id.desc()).limit(200)).scalars().all()
+    return render(request, "quality_list.html", user, pending=pending, docs=docs)
+
+
+@router.post("/quality/new")
+def quality_new(request: Request, wip: int, user=Depends(need("quality")), db: Session = Depends(get_db)):
+    w = db.get(Wip, wip) or _404()
+    existing = db.execute(select(Quality).where(Quality.wip_id == wip, Quality.status != "Posted")).scalar_one_or_none()
+    if existing:
+        return back(f"/quality/{existing.id}")
+    try:
+        q = services.new_quality(db, w, user.username)
+        db.commit()
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+        return back(f"/wip/{wip}")
+    return back(f"/quality/{q.id}")
+
+
+@router.get("/quality/{qid}")
+def quality_view(qid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    q = db.get(Quality, qid) or _404()
+    return render(request, "quality_form.html", user, q=q, wip=q.wip, files=_attachments(db, "QC", qid))
+
+
+@router.post("/quality/{qid}/save")
+async def quality_save(qid: int, request: Request, user=Depends(need("quality")), db: Session = Depends(get_db)):
+    q = db.get(Quality, qid) or _404()
+    f = await request.form()
+    rows = {r.get("id"): r for r in form_rows(f, "ln")}
+    try:
+        q.remarks = (f.get("remarks") or "")[:500]
+        services.set_quality_lines(q, rows)
+        db.commit()  # keep the entries even if posting is refused
+        if f.get("action") == "post":
+            res = services.post_quality(db, get_sap(), q, user.username)
+            db.commit()
+            _posting_msg(request, res, f"Quality {q.doc_no}")
+        else:
+            db.commit()
+            flash(request, "Saved.")
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+    return back(f"/quality/{qid}")
+
+
+# ====================================================================== weight adjustment
+@router.get("/adjust")
+def adjust_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.execute(select(WeightAdjustment).order_by(WeightAdjustment.id.desc()).limit(300)).scalars().all()
+    return render(request, "adjust_list.html", user, rows=rows)
+
+
+@router.get("/adjust/new")
+def adjust_form(request: Request, user=Depends(need("adjust"))):
+    return render(request, "adjust_form.html", user)
+
+
+@router.post("/adjust/save")
+async def adjust_save(request: Request, user=Depends(need("adjust")), db: Session = Depends(get_db)):
+    f = await request.form()
+    if not f.get("item_code") or not f.get("batch") or fnum(f.get("actual_qty")) <= 0:
+        flash(request, "Pick the batch and enter the weighment weight.", "err")
+        return back("/adjust/new")
+    adj = WeightAdjustment(doc_no=next_no(db, "ADJ"), item_code=f["item_code"], batch=f["batch"], whs=f["whs"],
+                           bin_abs=fint(f.get("bin_abs")), bin_code=f.get("bin_code") or "",
+                           actual_qty=r3(fnum(f.get("actual_qty"))), reason=(f.get("reason") or "")[:250],
+                           created_by=user.username)
+    db.add(adj)
+    db.flush()
+    try:
+        res = services.post_adjustment(db, get_sap(), adj, user.username)
+        db.commit()
+        _posting_msg(request, res, f"Adjustment {adj.doc_no} ({adj.direction} {abs(adj.diff)} t)")
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+        return back("/adjust/new")
+    return back("/adjust")
+
+
+@router.get("/adjust/{aid}")
+def adjust_view(aid: int, request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    return back("/adjust")
+
+
+# ====================================================================== attachments
+SAFE = re.compile(r"[^A-Za-z0-9._ -]")
+
+
+@router.post("/attach/{doc_type}/{doc_id}")
+async def attach(doc_type: str, doc_id: int, request: Request, file: UploadFile = File(...),
+                 user=Depends(current_user), db: Session = Depends(get_db)):
+    if doc_type not in ("WO", "WIP", "QC"):
+        raise HTTPException(404)
+    folder = Path(settings.attachments_dir) / doc_type / str(doc_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    name = SAFE.sub("_", os.path.basename(file.filename or "file"))[:150]
+    stored = folder / f"{uuid.uuid4().hex[:8]}_{name}"
+    data = await file.read()
+    if len(data) > 25 * 1024 * 1024:
+        flash(request, "File is over 25 MB.", "err")
+    else:
+        stored.write_bytes(data)
+        db.add(Attachment(doc_type=doc_type, doc_id=doc_id, filename=name, stored_as=str(stored),
+                          uploaded_by=user.username))
+        db.commit()
+        flash(request, f"Attached {name}.")
+    return back(request.headers.get("referer") or "/")
+
+
+@router.get("/attach/file/{aid}")
+def attach_get(aid: int, user=Depends(current_user), db: Session = Depends(get_db)):
+    a = db.get(Attachment, aid) or _404()
+    return FileResponse(a.stored_as, filename=a.filename)

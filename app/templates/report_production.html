@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Production register</h1><div class="muted">Posted production entries, {{ d1|dt }} to {{ d2|dt }}.</div></div><span class="sp"></span>
+  <form class="actions"><input type="date" name="d1" value="{{ d1.isoformat() }}" style="width:150px"><input type="date" name="d2" value="{{ d2.isoformat() }}" style="width:150px">
+    <select name="machine" style="width:170px"><option value="0">All machines</option>{% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if machine == m.id }}>{{ m.code }}</option>{% endfor %}</select>
+    <button class="btn">Show</button>
+    <a class="btn sec" href="/reports/production.csv?d1={{ d1.isoformat() }}&d2={{ d2.isoformat() }}&machine={{ machine }}">Download CSV</a></form></div>
+<div class="kpis">
+  <div class="kpi"><span>Input</span><b>{{ tot.input|qty }}</b><small>t</small></div>
+  <div class="kpi"><span>Good output</span><b>{{ tot.good|qty }}</b><small>t</small></div>
+  <div class="kpi"><span>Yield</span><b>{{ tot['yield'] }}</b><small>%</small></div>
+  <div class="kpi"><span>Scrap</span><b>{{ tot.scrap|qty }}</b><small>t · {{ tot.scrap_pct }}%</small></div>
+  <div class="kpi"><span>End-cut</span><b>{{ tot.endcut|qty }}</b><small>t</small></div>
+</div>
+<h2>By machine</h2>
+<div class="card tbl-wrap"><table class="t"><tr><th>Machine</th><th class="n">Entries</th><th class="n">Input t</th><th class="n">Good t</th><th class="n">Yield %</th><th class="n">Scrap t</th><th class="n">Scrap %</th><th class="n">Setting</th><th class="n">Run</th><th class="n">Breakdown</th><th class="n">t / run hr</th></tr>
+{% for m in by_m %}<tr><td><b>{{ m.machine }}</b></td><td class="n">{{ m.entries }}</td><td class="n">{{ m.input|qty }}</td><td class="n">{{ m.good|qty }}</td><td class="n">{{ m['yield'] }}</td>
+  <td class="n">{{ m.scrap|qty }}</td><td class="n">{{ m.scrap_pct }}</td><td class="n">{{ hm(m.setting) }}</td><td class="n">{{ hm(m.run) }}</td><td class="n">{{ hm(m.breakdown) }}</td><td class="n">{{ m.tph or '' }}</td></tr>
+{% else %}<tr><td colspan="11" class="muted">No posted production in this period.</td></tr>{% endfor %}</table></div>
+<h2>Entries</h2>
+<div class="card tbl-wrap"><table class="t"><tr><th>Date</th><th>WIP</th><th>WO</th><th>Machine</th><th>Operator</th><th>Input batch</th><th class="n">Input t</th><th class="n">Good t</th><th class="n">Pcs</th><th class="n">Scrap t</th><th class="n">Yield %</th><th class="n">Run</th><th>GI / GR</th></tr>
+{% for r in rows %}<tr><td>{{ r.date|dt }}</td><td><a href="/wip/{{ r.wip.id }}">{{ r.wip.doc_no }}</a></td><td>{{ r.wo }}</td><td>{{ r.machine }}</td><td>{{ r.operator }}</td><td>{{ r.batch }}</td>
+  <td class="n">{{ r.input|qty }}</td><td class="n">{{ r.good|qty }}</td><td class="n">{{ r.pcs or '' }}</td><td class="n">{{ r.scrap|qty }}</td><td class="n">{{ r['yield'] }}</td><td class="n">{{ hm(r.run) }}</td><td class="small">{{ r.gi }} / {{ r.gr }}</td></tr>
+{% else %}<tr><td colspan="13" class="muted">No entries.</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Weight difference adjustment</h1><div class="muted">Session weight vs weighment weight. Short = Goods Issue, excess = Goods Receipt, at the batch price.</div></div>
+  <span class="sp"></span>{% if can('adjust') %}<a class="btn" href="/adjust/new">+ New adjustment</a>{% endif %}</div>
+<div class="card tbl-wrap">
+<table class="t"><tr><th>Doc</th><th>Date</th><th>Batch</th><th>Item</th><th class="n">Stock t</th><th class="n">Weighment t</th><th class="n">Diff t</th><th>SAP</th><th class="n">Rs/t</th><th>Reason</th><th>Status</th></tr>
+{% for a in rows %}<tr><td>{{ a.doc_no }}</td><td class="small">{{ a.created_at|dt }}</td><td>{{ a.batch }}</td><td class="small">{{ a.item_name or a.item_code }}</td>
+  <td class="n">{{ a.session_qty|qty }}</td><td class="n">{{ a.actual_qty|qty }}</td><td class="n">{{ a.diff|qty }}</td>
+  <td>{{ a.direction }} {{ a.sap_num or '' }}</td><td class="n">{{ a.price|amt }}</td><td class="small">{{ a.reason }}</td>
+  <td><span class="st {{ STATUS_CLASS.get(a.status,'s-grey') }}">{{ a.status }}</span>{% if a.error %}<div class="small" style="color:var(--red)">{{ a.error[:120] }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="11" class="muted">None yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

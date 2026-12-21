@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% from "_macros.html" import item_cell %}
+{% block content %}
+<div class="head">
+  <div><h1>{{ wip.doc_no }} <span class="st {{ STATUS_CLASS[wip.status] }}">{{ wip.status }}</span></h1>
+    <div class="muted">Production entry for <a href="/wo/{{ wo.id }}">{{ wo.doc_no }}</a> &middot; {{ WO_TYPES[wo.wo_type] }}{% if wo.card_name %} &middot; {{ wo.card_name }}{% endif %}</div></div>
+</div>
+{% if wip.status == 'Failed' and wip.error %}<div class="flash err">Last attempt failed in SAP: {{ wip.error }}</div>{% endif %}
+
+<form method="post" action="/wip/{{ wip.id }}/save" x-data='wipForm({{ data|tojson }})' x-init="init()">
+<div class="grid g2">
+<div class="card"><h2>Input coil</h2>
+  <dl class="kv">
+    <dt>Batch</dt><dd>{{ wip.input_batch }} &middot; {{ wo.input_item }}</dd>
+    <dt>Location</dt><dd>Whs {{ wip.input_whs }} {{ wip.input_bin_code }}</dd>
+    <dt>Coil / TC</dt><dd>{{ wo.coil_no or '-' }} / {{ wo.tc_no or '-' }}</dd>
+    <dt>Size</dt><dd>{{ wo.grade }} {{ wo.thick|n }} x {{ wo.width|n }}</dd>
+    {% if pv %}<dt>Balance in SAP</dt><dd>{{ pv.available|qty }} t</dd>
+    <dt>Price</dt><dd>Rs {{ pv.price|amt }} per t (all outputs at this price)</dd>{% endif %}
+  </dl>
+  <div style="height:10px"></div>
+  <label class="chk"><input type="checkbox" name="fully_used" {{ 'checked' if wip.fully_used }}> Coil fully used (book the balance as end cut so the batch goes to zero)</label>
+</div>
+<div class="card"><h2>Machine and timing</h2>
+  <div class="grid g3">
+    <div><label>Date</label><input type="date" name="wip_date" value="{{ wip.wip_date.isoformat() }}"></div>
+    <div><label>Machine</label><select name="machine_id"><option value="">-</option>{% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if wip.machine_id == m.id }}>{{ m.code }} {{ m.name }}</option>{% endfor %}</select></div>
+    <div><label>Operator</label><select name="operator_id"><option value="">-</option>{% for o in operators %}<option value="{{ o.id }}" {{ 'selected' if wip.operator_id == o.id }}>{{ o.name }}</option>{% endfor %}</select></div>
+    <div><label>Shift</label><select name="shift">{% for s in ['', 'A', 'B', 'C', 'General'] %}<option {{ 'selected' if wip.shift == s }}>{{ s }}</option>{% endfor %}</select></div>
+    <div><label>Machine start</label><input type="time" name="machine_start" value="{{ wip.machine_start }}"></div>
+    <div><label>Machine end</label><input type="time" name="machine_end" value="{{ wip.machine_end }}"></div>
+    <div><label>Setting start</label><input type="time" name="setting_start" value="{{ wip.setting_start }}"></div>
+    <div><label>Setting end</label><input type="time" name="setting_end" value="{{ wip.setting_end }}"></div>
+    <div><label>Process start</label><input type="time" name="process_start" value="{{ wip.process_start }}"></div>
+    <div><label>Process end</label><input type="time" name="process_end" value="{{ wip.process_end }}"></div>
+    <div><label>Breakdown start</label><input type="time" name="breakdown_start" value="{{ wip.breakdown_start }}"></div>
+    <div><label>Breakdown end</label><input type="time" name="breakdown_end" value="{{ wip.breakdown_end }}"></div>
+    <div style="grid-column:span 3"><label>Stop reason</label><select name="stop_reason_id"><option value="">-</option>{% for r in stop_reasons %}<option value="{{ r.id }}" {{ 'selected' if wip.stop_reason_id == r.id }}>{{ r.name }}</option>{% endfor %}</select></div>
+  </div>
+</div>
+</div>
+
+<div class="card tbl-wrap">
+  <h2>Output</h2>
+  <table class="t edit">
+    <tr><th>#</th><th>Kind</th><th>Item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Pcs</th><th class="n">Formula t</th><th>Actual t</th><th>Whs</th><th>Bin</th><th></th></tr>
+    <template x-for="(row, i) in outputs" :key="i"><tr>
+      <td x-text="i+1"></td>
+      <td><select :name="`out[${i}][kind]`" x-model="row.kind" style="width:96px">
+        <option value="good">Good</option><option value="defective">Defective</option><option value="scrap">Scrap</option></select>
+        <input type="hidden" :name="`out[${i}][wo_output_id]`" :value="row.wo_output_id || ''"></td>
+      {{ item_cell('out') }}
+      <td><input :name="`out[${i}][grade]`" x-model="row.grade" style="width:76px"></td>
+      <td><input :name="`out[${i}][thick]`" x-model="row.thick" inputmode="decimal" style="width:60px"></td>
+      <td><input :name="`out[${i}][width]`" x-model="row.width" inputmode="decimal" style="width:68px"></td>
+      <td><input :name="`out[${i}][length]`" x-model="row.length" inputmode="decimal" style="width:68px"></td>
+      <td><input :name="`out[${i}][pcs]`" x-model="row.pcs" inputmode="numeric" style="width:56px"></td>
+      <td class="n" x-text="fmt3(formula(row))"></td>
+      <td><input :name="`out[${i}][qty]`" x-model="row.qty" inputmode="decimal" style="width:80px" :placeholder="fmt3(formula(row))">
+        <div class="small" style="color:var(--amber)" x-show="dev(row) !== null && Math.abs(dev(row)) > {{ settings.weight_warn_pct }}" x-text="`${dev(row)?.toFixed(1)}% vs formula`"></div></td>
+      <td><input :name="`out[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:48px"></td>
+      <td><select :name="`out[${i}][out_bin_abs]`" x-model="row.out_bin_abs" style="width:140px"
+            @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''">
+          <option value="0">-</option><template x-for="b in (binLists[row.out_whs] || [])"><option :value="b.abs" x-text="b.code" :selected="b.abs==row.out_bin_abs"></option></template></select>
+          <input type="hidden" :name="`out[${i}][out_bin_code]`" :value="row.out_bin_code"></td>
+      <td><button type="button" class="btn danger sm" @click="outputs.splice(i,1)">x</button></td>
+    </tr></template>
+    <tfoot><tr><td colspan="9">Good <span x-text="fmt3(total('good'))"></span> &middot; defective <span x-text="fmt3(total('defective'))"></span> &middot; scrap <span x-text="fmt3(total('scrap'))"></span></td>
+      <td class="n" x-text="fmt3(total())"></td><td colspan="3">t total = Goods Issue qty</td></tr></tfoot>
+  </table>
+  <div style="height:8px"></div>
+  <div class="actions"><button type="button" class="btn sec sm" @click="add('good')">+ Good line</button>
+    <button type="button" class="btn sec sm" @click="add('defective')">+ Defective</button>
+    <button type="button" class="btn sec sm" @click="add('scrap')">+ Scrap</button>
+    <span class="small muted">Leave Actual t blank to use the formula weight (session weight).</span></div>
+</div>
+
+{% if pv %}
+<div class="card preview">
+  <h2>What will post to SAP (as last saved)</h2>
+  {% for e in pv.errors %}<div class="flash err">{{ e }}</div>{% endfor %}
+  {% for w in pv.warnings %}<div class="flash warn">{{ w }}</div>{% endfor %}
+  <dl class="kv">
+    <dt>Goods Issue</dt><dd>{{ pv.input_qty|qty }} t of {{ wip.input_batch }} from whs {{ wip.input_whs }} {{ wip.input_bin_code }}</dd>
+    <dt>Goods Receipt</dt><dd>{{ pv.outputs_total|qty }} t in {{ wip.outputs|length }} new batch(es){% if pv.endcut %} + end cut {{ pv.endcut|qty }} t{% endif %}, at Rs {{ pv.price|amt }}/t</dd>
+    <dt>Value</dt><dd>Rs {{ pv.value|amt }} out = Rs {{ pv.value|amt }} in</dd>
+  </dl>
+  <p class="small muted">Both documents post together in one call; if SAP refuses one, neither is posted.</p>
+</div>
+{% endif %}
+<div class="card"><label>Remarks</label><input name="remarks" value="{{ wip.remarks }}"></div>
+<div class="actions">
+  <button class="btn sec" name="action" value="save">Save draft &amp; check</button>
+  {% if posting()[0] %}<button class="btn ok" name="action" value="post" onclick="return confirm('Post this production to SAP now? A Goods Issue and Goods Receipt will be created.')">Post to SAP</button>
+  {% else %}<button class="btn ok" type="button" disabled title="{{ posting()[1] }}">Post to SAP (off)</button>{% endif %}
+  <a class="btn sec" href="/wo/{{ wo.id }}">Back to WO</a>
+</div>
+</form>
+<form method="post" action="/wip/{{ wip.id }}/delete" style="margin-top:10px" onsubmit="return confirm('Delete this draft?')"><button class="btn danger sm">Delete draft</button></form>
+{% endblock %}

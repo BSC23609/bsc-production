@@ -1,0 +1,11 @@
+# secrets and local data - never commit
+config.ini
+.env
+data/
+logs/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+BSC-Production-PRD-02/

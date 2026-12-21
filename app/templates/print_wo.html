@@ -1,0 +1,35 @@
+{% extends "print_base.html" %}
+{% block title %}Job card {{ wo.doc_no }}{% endblock %}
+{% block head %}<h1>JOB CARD</h1><b>{{ wo.doc_no }}</b> · {{ wo.status }}{% endblock %}
+{% block content %}
+<div class="grid">
+  <div><span>Type</span><b>{{ WO_TYPES[wo.wo_type] }}</b></div>
+  <div><span>Machine</span><b>{{ wo.machine.code if wo.machine else '' }}</b></div>
+  <div><span>Operator</span><b>{{ wo.operator.name if wo.operator else '' }}</b></div>
+  <div><span>Priority</span><b>{{ wo.priority }}</b></div>
+  <div><span>Input coil / batch</span><b>{{ wo.input_batch }}</b></div>
+  <div><span>Coil no.</span><b>{{ wo.coil_no }}</b></div>
+  <div><span>Item</span><b>{{ wo.input_item }}</b></div>
+  <div><span>Warehouse / bin</span><b>{{ wo.input_whs }} {{ wo.input_bin_code }}</b></div>
+  <div><span>Size</span><b>{{ wo.thick|n }} × {{ wo.width|n }} mm</b></div>
+  <div><span>Grade</span><b>{{ wo.grade }}</b></div>
+  <div><span>Heat / TC</span><b>{{ wo.heat_no }} {{ wo.tc_no }}</b></div>
+  <div><span>Planned qty</span><b>{{ wo.planned_qty|qty }} t</b></div>
+  <div style="grid-column: span 2"><span>Customer</span><b>{{ wo.card_name }}</b></div>
+  <div style="grid-column: span 2"><span>Sales order</span><b>{{ wo.so_num or '' }}</b></div>
+</div>
+<h2>Cutting plan</h2>
+<table><tr><th>#</th><th>Output item</th><th class="n">T</th><th class="n">W</th><th class="n">L</th><th class="n">Planned pcs</th><th class="n">Planned t</th><th>To whs / bin</th><th class="n">Actual pcs</th><th class="n">Actual t</th></tr>
+{% for o in wo.outputs %}<tr><td>{{ loop.index }}</td><td>{{ o.item_code }}<br><small>{{ o.item_name }}</small></td><td class="n">{{ o.thick|n }}</td><td class="n">{{ o.width|n }}</td><td class="n">{{ o.length|n if o.length else '' }}</td>
+  <td class="n">{{ o.planned_pcs|int if o.planned_pcs else '' }}</td><td class="n">{{ o.planned_qty|qty }}</td><td>{{ o.out_whs }} {{ o.out_bin_code }}</td><td></td><td></td></tr>{% endfor %}
+</table>
+<h2>Time and quantity (fill on the machine)</h2>
+<table><tr><th>Date</th><th>Shift</th><th>Setting start</th><th>Setting end</th><th>Cut start</th><th>Cut end</th><th>Breakdown</th><th>Reason</th><th class="n">Scrap t</th></tr>
+{% for i in range(3) %}<tr><td class="blank"></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>{% endfor %}</table>
+{% if wips %}<h2>Posted so far</h2>
+<table><tr><th>WIP</th><th>Date</th><th>Output batches</th><th class="n">Good t</th></tr>
+{% for w in wips %}<tr><td>{{ w.doc_no }}</td><td>{{ w.wip_date|dt }}</td><td>{{ w.outputs|selectattr('kind','equalto','good')|map(attribute='batch_no')|join(', ') }}</td>
+  <td class="n">{{ (w.outputs|selectattr('kind','equalto','good')|sum(attribute='qty'))|qty }}</td></tr>{% endfor %}</table>{% endif %}
+{% if wo.remarks is defined and wo.remarks %}<h2>Remarks</h2><p>{{ wo.remarks }}</p>{% endif %}
+<div class="sign"><div>Operator</div><div>Shift in-charge</div><div>Quality</div></div>
+{% endblock %}
