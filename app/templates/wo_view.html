@@ -4,13 +4,14 @@
 <div class="head">
   <div><h1>{{ wo.doc_no }} <span class="st {{ STATUS_CLASS[wo.status] }}">{{ wo.status }}</span></h1>
     <div class="muted">{{ WO_TYPES[wo.wo_type] }} &middot; created by {{ wo.created_by }} {{ wo.created_at|dt }}
-      {% if root %}&middot; second stage of <a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>{% endif %}</div></div>
+      {% if root and (wo.stage_no or 1) > 1 %}&middot; process {{ wo.stage_no }} ({{ wo.stage_name }}) after <a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>
+      {% elif root %}&middot; second stage of <a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>{% endif %}</div></div>
   <span class="sp"></span>
   <div class="actions">
   <a class="btn sec" href="/wo/{{ wo.id }}/card" target="_blank">Print job card</a>
   {% if wo.status == 'Planning' and can('plan') %}
     <a class="btn sec" href="/wo/{{ wo.id }}/edit">Edit</a>
-    <form method="post" action="/wo/{{ wo.id }}/release" class="inline"><button class="btn">Release</button></form>
+    {% if not waiting %}<form method="post" action="/wo/{{ wo.id }}/release" class="inline"><button class="btn">Release</button></form>{% endif %}
   {% endif %}
   {% if wo.status in ('Released', 'In Production') %}
     {% if wo.wo_type == 'JOB' and can('issue') %}<a class="btn sec" href="/indent/new?wo={{ wo.id }}">Material indent</a>{% endif %}
@@ -24,6 +25,11 @@
   </div>
 </div>
 
+{% if waiting %}<div class="flash warn">Process {{ wo.stage_no }} ({{ wo.stage_name }}): waiting for process {{ wo.stage_no - 1 }}
+  (<a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>). The input batch is filled in automatically when it is posted; then check and release this work order.</div>{% endif %}
+
+{% include "_program.html" %}
+
 <div class="grid g4">
   <div class="kpi"><div class="v">{{ wo.planned_qty|qty }}</div><div class="l">Planned input (t)</div></div>
   <div class="kpi"><div class="v">{{ wo.good_qty|qty }}</div><div class="l">Good output (t)</div></div>
@@ -35,9 +41,9 @@
 <div class="grid g2">
 <div class="card"><h2>Input batch</h2>
   <dl class="kv">
-    <dt>Batch</dt><dd>{{ wo.input_batch }}</dd>
+    <dt>Batch</dt><dd>{{ wo.input_batch or ('waiting for process ' ~ (wo.stage_no - 1) if waiting else '-') }}</dd>
     <dt>Item</dt><dd>{{ wo.input_item }} {{ wo.input_item_name }}</dd>
-    <dt>Location</dt><dd>Whs {{ wo.input_whs }} {{ wo.input_bin_code }}</dd>
+    <dt>Location</dt><dd>{% if wo.input_whs %}Whs {{ wo.input_whs }} {{ wo.input_bin_code }}{% else %}-{% endif %}</dd>
     <dt>Coil / heat / TC</dt><dd>{{ wo.coil_no or '-' }} / {{ wo.heat_no or '-' }} / {{ wo.tc_no or '-' }}</dd>
     <dt>Grade / size</dt><dd>{{ wo.grade }} {{ wo.thick|n }} x {{ wo.width|n }}</dd>
     <dt>SAP stock now</dt><dd>{% if stock %}{{ stock.on_hand|qty }} t @ Rs {{ stock.price|amt }}/t{% else %}<span class="muted">not available</span>{% endif %}</dd>
@@ -47,7 +53,8 @@
   <dl class="kv">
     <dt>Process</dt><dd>{{ wo.process_type.name if wo.process_type else '-' }}</dd>
     <dt>Machine / operator</dt><dd>{{ wo.machine.name if wo.machine else '-' }} / {{ wo.operator.name if wo.operator else '-' }}</dd>
-    <dt>Stages</dt><dd>{% for s in wo.stages %}{{ s.priority }}. {{ s.process_type.name }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</dd>
+    {% if wo.stage_name %}<dt>This work order</dt><dd>Process {{ wo.stage_no or 1 }}: {{ wo.stage_name }}</dd>
+    {% else %}<dt>Stages</dt><dd>{% for s in wo.stages %}{{ s.priority }}. {{ s.process_type.name }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</dd>{% endif %}
     {% if wo.card_code %}<dt>{{ 'Vendor' if wo.wo_type == 'SUB' else 'Customer' }}</dt><dd>{{ wo.card_code }} {{ wo.card_name }}</dd>{% endif %}
     {% if wo.so_entry %}<dt>Sales order</dt><dd>SO {{ wo.so_num }} line {{ (wo.so_line or 0) + 1 }}</dd>{% endif %}
     <dt>Remarks</dt><dd>{{ wo.remarks or '-' }}</dd>

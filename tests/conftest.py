@@ -32,3 +32,15 @@ def db():
     yield s
     s.rollback()
     s.close()
+
+
+def clean_production():
+    """Start a test module with no work orders / WIP (keeps users and masters)."""
+    from sqlalchemy import delete
+    from app.models import (Attachment, MaterialIndent, MaterialIssue, Quality, QualityLine, SapPosting, Wip,
+                            WipOutput, WoOutput, WoStage, WorkOrder)
+    with SessionLocal() as s:
+        for m in (QualityLine, Quality, WipOutput, Wip, MaterialIssue, MaterialIndent, WoOutput, WoStage, WorkOrder,
+                  SapPosting, Attachment):
+            s.execute(delete(m))
+        s.commit()

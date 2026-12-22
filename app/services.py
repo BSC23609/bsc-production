@@ -30,6 +30,9 @@ def release_wo(db: Session, sap, wo: WorkOrder, user: str):
         raise BizError(f"Work order is {wo.status}; only a Planning work order can be released.")
     if not wo.outputs:
         raise BizError("Add at least one output item before releasing.")
+    if wo.root_wo_id and (wo.stage_no or 1) > 1 and not wo.input_batch:
+        raise BizError(f"This is process {wo.stage_no} ({wo.stage_name}). It gets its input when process "
+                       f"{wo.stage_no - 1} is posted; release it after that.")
     b = sap.batch(wo.input_item, wo.input_batch, wo.input_whs)
     if not b or b["on_hand"] <= 0:
         raise BizError(f"Batch {wo.input_batch} has no stock in warehouse {wo.input_whs} in SAP.")
@@ -249,6 +252,8 @@ def _do_post_wip(db, sap, wip, user):
     wip.status, wip.error, wip.posted_at = "Posted", "", datetime.now()
     _apply_wip_to_wo(wip, +1)
     write_batch_fields(sap, wip)
+    from . import program
+    res["program"] = program.on_wip_posted(db, sap, wip, user)
     return res
 
 
@@ -305,6 +310,8 @@ def cancel_wip(db: Session, sap, wip: Wip, user: str) -> dict:
         wip.rev_gi_num, wip.rev_gr_num = res["docs"]["gi"][1], res["docs"]["gr"][1]
         wip.status = "Cancelled"
         _apply_wip_to_wo(wip, -1)
+        from . import program
+        program.on_wip_cancelled(db, wip, user)
         posting.audit(db, user, "CANCEL", "WIP", wip.id, wip.doc_no)
     return res
 

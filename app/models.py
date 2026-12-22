@@ -50,6 +50,7 @@ class ProcessType(Base):
     name: Mapped[str] = mapped_column(String(80))
     seq: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    steps: Mapped[str | None] = mapped_column(String(200), nullable=True, default="")  # program: "CTL|Fold Back"
 
 
 class Machine(Base):
@@ -189,6 +190,11 @@ class WorkOrder(Base):
     so_num: Mapped[int] = mapped_column(Integer, default=0)
     so_line: Mapped[int] = mapped_column(Integer, default=-1)
     root_wo_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # production program: process 2.. of a work order, fed by the output of the previous process
+    stage_no: Mapped[int | None] = mapped_column(Integer, nullable=True, default=1)
+    stage_name: Mapped[str | None] = mapped_column(String(60), nullable=True, default="")
+    from_output_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # previous WO's output line
+    pcs_from_prev: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     # tracking
     completed_qty: Mapped[float] = mapped_column(Float, default=0)
     good_qty: Mapped[float] = mapped_column(Float, default=0)

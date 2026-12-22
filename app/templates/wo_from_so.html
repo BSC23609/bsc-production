@@ -72,6 +72,12 @@
       <td class="n {{ 'bad-t' if ln.warn }}">{{ ln.theo|qty if ln.theo else '' }}</td></tr>{% endfor %}
     </table>
     {% if d.checks %}<ul class="checks">{% for c in d.checks %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+    {% if multi_types %}<form class="progform inline-prog" method="post" action="/wo/{{ w.id }}/program">
+      <input type="hidden" name="back" value="/wo/{{ w.id }}">
+      <span class="small"><b>More than one process?</b></span>
+      <select name="process_type_id">{% for p in multi_types %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+      <select name="pcs"><option value="copy">Process 2 pieces: same as process 1</option><option value="manual">Process 2 pieces: enter manually</option></select>
+      <button class="btn sec">Generate program</button></form>{% endif %}
   </div>
   {% endfor %}
   {% if r.skipped %}<div class="small muted" style="margin-top:8px">Not made into work orders:

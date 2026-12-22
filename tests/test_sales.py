@@ -12,6 +12,8 @@ from tests.test_web import ok
 
 @pytest.fixture(scope="module")
 def c():
+    from tests.conftest import clean_production
+    clean_production()
     set_sap(MockSap())
     with TestClient(app) as client:
         client.post("/login", data={"username": "admin", "password": "admin123"})

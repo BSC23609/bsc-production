@@ -17,6 +17,7 @@ from ..web import back, flash, fnum, fint, render
 SPECS = {
     "process-types": dict(model=ProcessType, title="Process types", fields=[
         ("code", "Code", "text", {"req": True, "max": 20}), ("name", "Name", "text", {"req": True}),
+        ("steps", "Program steps (in order, separated by |)", "text", {}),
         ("seq", "Sequence", "int", {}), ("active", "Active", "bool", {})]),
     "machines": dict(model=Machine, title="Machines", fields=[
         ("code", "Machine code", "text", {"req": True, "max": 20}), ("name", "Machine name", "text", {"req": True}),
@@ -47,7 +48,7 @@ DEFAULT_PROCESS_TYPES = [("CTL", "CTL"), ("CTLFB", "CTL + Fold Back"), ("CTLSH",
                          ("SHEAR", "Shearing / Blanking"), ("SLIT", "Slitting"), ("SLITFB", "Slitting + Fold Back"),
                          ("RECOIL", "Recoiling"), ("RECOILFB", "Recoiling + Fold Back"),
                          ("SLITNCTL", "Slitting + NCTL")]
-PROCESS_TYPES_VER = 2   # bump to re-apply the list above to an existing database
+PROCESS_TYPES_VER = 3   # bump to re-apply the list above to an existing database
 
 router = APIRouter(prefix="/masters")
 
@@ -64,11 +65,14 @@ def seed_masters(db: Session):
     keep = set()
     for i, (c, n) in enumerate(DEFAULT_PROCESS_TYPES, start=1):
         p = have.get(c)
+        steps = "|".join(x.strip() for x in n.split(" + "))
         if p is None:
-            p = ProcessType(code=c, name=n, seq=i, active=True)
+            p = ProcessType(code=c, name=n, seq=i, active=True, steps=steps)
             db.add(p)
         else:
             p.name, p.seq, p.active = n, i, True
+            if not p.steps:
+                p.steps = steps
         keep.add(c)
     for c, p in have.items():
         if c not in keep:

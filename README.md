@@ -37,6 +37,17 @@ Rules built in:
   what to do if it fails.
 - Upgrading from PRD-01 keeps all data; new columns are added on start.
 
+## Production program (PRD-08)
+
+For a job with more than one process (CTL + Fold Back, CTL + Shearing / Blanking, Slitting + Fold Back,
+Recoiling + Fold Back, Slitting + NCTL), press **Generate program** on the pushed draft or on the work order.
+The work order becomes process 1; one process-2 work order is made per output line with the same thickness,
+width, grade, item and tons, and pieces either copied from process 1 or left for the planner. Process 2 waits
+("waiting for process 1", cannot be released). When process 1 is posted, process 2 takes the batch that was
+produced (and the actual pieces, if copying), ready to check and release. A second posting of the same line makes
+one more process-2 work order; cancelling the process-1 WIP puts process 2 back to waiting. The steps of each
+process type are editable under Planning > Process types ("CTL|Fold Back").
+
 ## Sales: open SO from SAP (PRD-05)
 
 Menu **Sales -> Open SO (from SAP)** lists every open sales order line read live from SAP (date range, search by

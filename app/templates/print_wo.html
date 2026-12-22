@@ -1,6 +1,6 @@
 {% extends "print_base.html" %}
 {% block title %}Job card {{ wo.doc_no }}{% endblock %}
-{% block head %}<h1>JOB CARD</h1><b>{{ wo.doc_no }}</b> · {{ wo.status }}{% endblock %}
+{% block head %}<h1>JOB CARD</h1><b>{{ wo.doc_no }}</b> · {{ wo.status }}{% if wo.stage_name %}<br>Process {{ wo.stage_no or 1 }}: {{ wo.stage_name }}{% endif %}{% endblock %}
 {% block content %}
 <div class="grid">
   <div><span>Type</span><b>{{ WO_TYPES[wo.wo_type] }}</b></div>

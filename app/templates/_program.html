@@ -1,0 +1,28 @@
+{# Production program: chain of process work orders, or the form to generate it. Needs wo, prog, multi_types. #}
+{% if prog %}
+<div class="card prog"><h2>Production program</h2>
+  <div class="steps">
+  {% for w in prog %}
+    <a class="step {{ 'cur' if w.id == wo.id }}" href="/wo/{{ w.id }}">
+      <span class="pno">Process {{ w.stage_no or 1 }}</span>
+      <b>{{ w.stage_name or (w.process_type.name if w.process_type else '') }}</b>
+      <span>{{ w.doc_no }}</span>
+      <span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status }}</span>
+      <span class="small muted">{% if w.input_batch %}in {{ w.input_batch }}{% else %}waiting for process {{ (w.stage_no or 2) - 1 }}{% endif %}</span>
+      <span class="small muted">{% for o in w.outputs %}{{ o.thick|n }}×{{ o.width|n }}{% if o.length %}×{{ o.length|n }}{% endif %} {{ o.grade }}{% if o.planned_pcs %} · {{ o.planned_pcs|int }} pcs{% endif %}{{ '; ' if not loop.last }}{% endfor %}</span>
+    </a>{% if not loop.last %}<span class="arr">&rarr;</span>{% endif %}
+  {% endfor %}
+  </div>
+</div>
+{% elif wo.status not in ('Cancelled', 'Closed') and (wo.stage_no or 1) == 1 and can('plan') and multi_types %}
+<form class="card prog" method="post" action="/wo/{{ wo.id }}/program">
+  <h2>Generate program</h2>
+  <div class="small muted" style="margin-bottom:8px">For a job with more than one process: process 1 is this work order; process 2 gets the same thickness, width, grade and item, and takes the batch process 1 produces as its input automatically.</div>
+  <div class="progform">
+    <label>Process<select name="process_type_id" required>
+      {% for p in multi_types %}<option value="{{ p.id }}" {{ 'selected' if p.id == wo.process_type_id }}>{{ p.name }}</option>{% endfor %}</select></label>
+    <label>Pieces for process 2<select name="pcs"><option value="copy">Same as process 1 (auto)</option><option value="manual">Enter manually</option></select></label>
+    <button class="btn">Generate program</button>
+  </div>
+</form>
+{% endif %}

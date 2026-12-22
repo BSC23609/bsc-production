@@ -27,6 +27,12 @@ router = APIRouter()
 BizError = services.BizError
 
 
+def multi_types(db):
+    from ..program import steps_of
+    return [p for p in db.execute(select(ProcessType).where(ProcessType.active).order_by(ProcessType.seq)).scalars()
+            if len(steps_of(p)) > 1]
+
+
 def _masters(db):
     return dict(
         process_types=db.execute(select(ProcessType).where(ProcessType.active).order_by(ProcessType.seq)).scalars().all(),
@@ -186,7 +192,8 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
     errs = []
     if f.get("wo_type") not in ("MTS", "MTO", "JOB", "SUB"):
         errs.append("Pick the production type.")
-    if not f.get("input_item") or not f.get("input_batch") or not f.get("input_whs"):
+    waiting_prev = bool(wo and wo.root_wo_id and (wo.stage_no or 1) > 1 and not f.get("input_batch"))
+    if not waiting_prev and (not f.get("input_item") or not f.get("input_batch") or not f.get("input_whs")):
         errs.append("Pick the input batch.")
     rows = [r for r in form_rows(f, "out") if r.get("item_code")]
     if not rows:
@@ -206,9 +213,9 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
     wo.machine_id = fint(f.get("machine_id")) or None
     wo.operator_id = fint(f.get("operator_id")) or None
     wo.priority = fint(f.get("priority"), 1)
-    wo.input_item, wo.input_item_name = f["input_item"], (f.get("input_item_name") or "")[:200]
-    wo.input_batch, wo.input_batch_abs = f["input_batch"], fint(f.get("input_batch_abs"))
-    wo.input_whs = f["input_whs"]
+    wo.input_item, wo.input_item_name = f.get("input_item") or "", (f.get("input_item_name") or "")[:200]
+    wo.input_batch, wo.input_batch_abs = f.get("input_batch") or "", fint(f.get("input_batch_abs"))
+    wo.input_whs = f.get("input_whs") or ""
     wo.input_bin_abs, wo.input_bin_code = fint(f.get("input_bin_abs")), f.get("input_bin_code") or ""
     for k in ("coil_no", "mother_coil", "heat_no", "tc_no", "grade"):
         setattr(wo, k, (f.get(k) or "")[:100])
@@ -381,7 +388,26 @@ async def wo_from_so(request: Request, files: list[UploadFile] = File(...),
         res["notified"] = notify.notify_push(db, so, res["drafts"], notify.base_url_of(request), user.name,
                                              "SO upload")
         db.commit()
-    return render(request, "wo_from_so.html", user, results=results)
+    return render(request, "wo_from_so.html", user, results=results, multi_types=multi_types(db))
+
+
+@router.post("/wo/{wid}/program")
+async def wo_program(wid: int, request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    """Generate program: make the process 2.. work orders from this one (process 1)."""
+    from .. import program
+    wo = db.get(WorkOrder, wid) or _404()
+    f = await request.form()
+    try:
+        made = program.generate(db, wo, fint(f.get("process_type_id")), f.get("pcs") != "manual", user.username,
+                                replace=f.get("replace") == "1")
+        db.commit()
+        flash(request, f"Program made: {wo.doc_no} is process 1 ({wo.stage_name}); "
+                       + ", ".join(f"{w.doc_no} is process {w.stage_no} ({w.stage_name})" for w in made)
+                       + ". They take their input automatically when the previous process is posted.")
+    except BizError as e:
+        db.rollback()
+        flash(request, str(e), "err")
+    return back(f.get("back") or f"/wo/{wid}")
 
 
 @router.get("/wo/{wid}")
@@ -394,12 +420,17 @@ def wo_view(wid: int, request: Request, user=Depends(current_user), db: Session 
     children = db.execute(select(WorkOrder).where(WorkOrder.root_wo_id == wid)).scalars().all()
     root = db.get(WorkOrder, wo.root_wo_id) if wo.root_wo_id else None
     stock = None
-    try:
-        stock = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs)
-    except Exception as e:
-        flash(request, f"Could not read SAP stock: {e}", "warn")
+    if wo.input_batch:
+        try:
+            stock = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs)
+        except Exception as e:
+            flash(request, f"Could not read SAP stock: {e}", "warn")
+    from .. import program
+    prog = program.chain(db, wo)
+    multi = multi_types(db)
     return render(request, "wo_view.html", user, wo=wo, wips=wips, issues=issues, indents=indents, stock=stock,
-                  children=children, root=root, files=_attachments(db, "WO", wid))
+                  children=children, root=root, files=_attachments(db, "WO", wid), prog=prog if len(prog) > 1 else [],
+                  multi_types=multi, waiting=program.waiting(wo))
 
 
 def _404():
