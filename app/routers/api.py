@@ -39,6 +39,20 @@ def batches(q: str = "", whs: str = "", item: str = "", user=Depends(current_use
     return _safe(lambda: get_sap().batches(q, whs, item))
 
 
+@router.get("/fifo-check")
+def fifo_check(item: str, batch: str, whs: str = "", user=Depends(current_user)):
+    """The coil that should be used first for this item in this warehouse (small to big, then oldest), if it is
+    not the one chosen. Same item code = same size and grade."""
+    def go():
+        rows = get_sap().batches("", whs, item, 300)
+        rows = [r for r in rows if r["on_hand"] > 0]
+        if not rows or (rows[0]["batch"] == batch):
+            return {"first": None}
+        return {"first": rows[0], "count": len(rows),
+                "rank": next((i + 1 for i, r in enumerate(rows) if r["batch"] == batch), None)}
+    return _safe(go)
+
+
 @router.get("/batch")
 def batch(item: str, batch: str, whs: str = "", user=Depends(current_user)):
     def go():

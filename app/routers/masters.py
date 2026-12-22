@@ -42,19 +42,43 @@ SPECS = {
         ("resource_type", "Type", "text", {}), ("remarks", "Remarks", "text", {}), ("active", "Active", "bool", {})]),
 }
 
-DEFAULT_PROCESS_TYPES = [("CS", "Coil to Slitted Coil"), ("CTL", "Cut to Length"), ("SCS", "Slitted Coil to Sheet"),
-                         ("MCC", "Mother Coil to Coil"), ("SCC", "Slitted Coil to Coil"), ("SCRAP", "Scrap"),
-                         ("TSTRAP", "T-Strap"), ("SHS", "Sheet to Strip"), ("SHEAR", "Shearing"),
-                         ("DECOIL", "Decoiling to Shearing")]
+# The plant's process list (Dec 2026). Codes stay stable; names can be edited under Planning > Process types.
+DEFAULT_PROCESS_TYPES = [("CTL", "CTL"), ("CTLFB", "CTL + Fold Back"), ("CTLSH", "CTL + Shearing / Blanking"),
+                         ("SHEAR", "Shearing / Blanking"), ("SLIT", "Slitting"), ("SLITFB", "Slitting + Fold Back"),
+                         ("RECOIL", "Recoiling"), ("RECOILFB", "Recoiling + Fold Back"),
+                         ("SLITNCTL", "Slitting + NCTL")]
+PROCESS_TYPES_VER = 2   # bump to re-apply the list above to an existing database
 
 router = APIRouter(prefix="/masters")
 
 
 def seed_masters(db: Session):
-    if db.execute(select(ProcessType)).first() is None:
-        for i, (c, n) in enumerate(DEFAULT_PROCESS_TYPES, start=1):
-            db.add(ProcessType(code=c, name=n, seq=i))
-        db.commit()
+    """First start: create the process list. Later list changes: add the new types, put all in the plant's order and
+    switch off the old ones (they stay in the database because old work orders point to them)."""
+    from ..models import KeyValue
+    first = db.execute(select(ProcessType)).first() is None
+    ver = db.get(KeyValue, "ptypes_ver")
+    if not first and ver is not None and int(ver.value or 0) >= PROCESS_TYPES_VER:
+        return
+    have = {p.code: p for p in db.execute(select(ProcessType)).scalars()}
+    keep = set()
+    for i, (c, n) in enumerate(DEFAULT_PROCESS_TYPES, start=1):
+        p = have.get(c)
+        if p is None:
+            p = ProcessType(code=c, name=n, seq=i, active=True)
+            db.add(p)
+        else:
+            p.name, p.seq, p.active = n, i, True
+        keep.add(c)
+    for c, p in have.items():
+        if c not in keep:
+            p.active = False
+            p.seq = 100 + (p.seq or 0)
+    if ver is None:
+        db.add(KeyValue(key="ptypes_ver", value=str(PROCESS_TYPES_VER)))
+    else:
+        ver.value = str(PROCESS_TYPES_VER)
+    db.commit()
 
 
 def _spec(kind):

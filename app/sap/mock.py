@@ -6,9 +6,11 @@ screens behave the way they will against live SAP. Postings change this fake sto
 from __future__ import annotations
 
 import copy
+import re
 import threading
+from datetime import date, timedelta
 
-from ..calc import r3
+from ..calc import coil_order, r3
 from .service_layer import SapError
 
 WAREHOUSES = [
@@ -72,10 +74,14 @@ ITEMS = [
 def _seed_batches():
     b = []
 
-    def add(item, batch, whs, binc, qty, price, coil, grade, t, w, l=0, heat="", tc="", cust=("", "")):
+    def add(item, batch, whs, binc, qty, price, coil, grade, t, w, l=0, heat="", tc="", cust=("", ""), in_date=""):
+        if not in_date:   # sample receipt dates: older batch numbers came in earlier
+            n = int(re.sub(r"\D", "", batch)[-3:] or 0)
+            in_date = (date(2026, 12, 20) - timedelta(days=(400 - n % 400) // 6)).isoformat()
         b.append({"item_code": item, "batch": batch, "whs": whs, "bin": binc, "on_hand": qty, "price": price,
                   "coil_no": coil, "mother_coil": "", "grade": grade, "thick": t, "width": w, "length": l,
-                  "heat_no": heat, "tc_no": tc, "pcs": 0, "cust_code": cust[0], "cust_name": cust[1]})
+                  "heat_no": heat, "tc_no": tc, "pcs": 0, "cust_code": cust[0], "cust_name": cust[1],
+                  "in_date": in_date})
     add("HR000000000136", "JW-012301", "38", "38-A-SHED-A1", 25.412, 62950.0, "2619711 / NF077801", "E250", 10, 1250,
         heat="H41207", tc="TC/SAIL/88213")
     add("HR000000000136", "JW-012317", "38", "38-A-SHED-A3-A4", 24.876, 63010.0, "2619744 / NF077839", "E250", 10, 1250,
@@ -112,7 +118,7 @@ def _seed_batches():
     return b
 
 
-SEED_VER = 2   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 3   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):
@@ -227,7 +233,7 @@ class MockSap:
                 and (not item or x["item_code"] == item)]
         res = [r for r in self._agg(rows) if not q or q in r["batch"].lower() or q in r["coil_no"].lower()
                or q in r["item_code"].lower() or q in r["item_name"].lower() or q in r["mother_coil"].lower()]
-        return copy.deepcopy(res[:limit])
+        return copy.deepcopy(coil_order(res)[:limit])
 
     def batch(self, item, batch, whs=""):
         rows = [x for x in self.stock if x["item_code"] == item and x["batch"] == batch and (not whs or x["whs"] == whs)]
@@ -334,6 +340,8 @@ class MockSap:
             base.setdefault(k, "")
         for k in ("thick", "width", "length", "pcs"):
             base.setdefault(k, 0)
+        if not same:
+            base["in_date"] = date.today().isoformat()
         self.stock.append(base)
         return base
 
@@ -435,6 +443,10 @@ class PersistentMock(MockSap):
                 self._ver = row.version
             if st.get("seed_ver", 1) < SEED_VER:
                 have = {(x["item_code"], x["batch"]) for x in self.stock}
+                seed = {(x["item_code"], x["batch"]): x for x in _seed_batches()}
+                for x in self.stock:   # receipt dates for FIFO, added in seed 3
+                    if not x.get("in_date") and (x["item_code"], x["batch"]) in seed:
+                        x["in_date"] = seed[(x["item_code"], x["batch"])]["in_date"]
                 for x in _seed_batches():
                     if (x["item_code"], x["batch"]) not in have:
                         self._abs += 1

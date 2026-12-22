@@ -33,7 +33,7 @@ def test_login_required():
 
 
 def test_masters_and_bom(c):
-    ok(c.get("/masters/process-types"), "Cut to Length")
+    ok(c.get("/masters/process-types"), "CTL + Fold Back", "Slitting + NCTL")
     r = c.post("/masters/machines", data={"code": "ctl1", "name": "CTL Line 1", "machine_type": "CTL",
                                          "cycle_uom": "Minutes", "active": "on"}, follow_redirects=True)
     ok(r, "CTL1", "Saved")

@@ -73,10 +73,11 @@ def test_upload_creates_drafts(c):
            "R8011042", "SO_28530.pdf")
     assert "Make to Order" in v.text
     # the 16x1500 group holds both 16 mm lines and picked a 16x1500 E350 coil
-    g16 = ok(c.get(f"/wo/{wos[1]}"), "HR PLATE 16X1500XCTLXE350", "HR PLATE 16X1500X6300XE350")
-    assert "JW-01236" in g16.text
+    # 16x1500 needs two coils: smaller coil first (JW-012361, 24.3 t), then the bigger one; both 16 mm lines covered
+    g16 = c.get(f"/wo/{wos[1]}").text
     g16b = c.get(f"/wo/{wos[2]}").text
-    assert "JW-01236" in g16b and "HR PLATE 16X1500XCTLXE350" in g16b
+    assert "JW-012361" in g16 and "JW-012362" in g16b
+    assert "HR PLATE 16X1500XCTLXE350" in g16 and "HR PLATE 16X1500X6300XE350" in g16 + g16b
     # 20x2000 has no coil in stock
     assert "No 20 x 2000 E350 coil in stock" in r.text
     # second upload of the same SO makes nothing new
@@ -97,3 +98,22 @@ def test_bad_file(c):
     r = c.post("/wo/from-so", files=[("files", ("x.pdf", b"%PDF-1.4 not really", "application/pdf"))])
     ok(r, "x.pdf")
     assert "Could not" in r.text or "no readable text" in r.text
+
+
+def test_coil_order_small_then_fifo():
+    from app.calc import coil_order
+    rows = [{"batch": "A", "on_hand": 20.0, "in_date": "2026-11-01"}, {"batch": "B", "on_hand": 5.0, "in_date": "2026-12-10"},
+            {"batch": "C", "on_hand": 5.0, "in_date": "2026-10-05"}, {"batch": "D", "on_hand": 12.0, "in_date": ""}]
+    assert [r["batch"] for r in coil_order(rows)] == ["C", "B", "D", "A"]
+
+
+def test_batch_search_is_small_first(c):
+    rows = c.get("/api/batches", params={"whs": "38"}).json()
+    qty = [r["on_hand"] for r in rows]
+    assert qty == sorted(qty) and all(r.get("in_date") for r in rows)
+
+
+def test_fifo_check(c):
+    j = c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012301", "whs": "38"}).json()
+    assert j["first"]["batch"] == "JW-012317" and j["rank"] == 2      # 24.876 t comes before 25.412 t
+    assert c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012317", "whs": "38"}).json()["first"] is None

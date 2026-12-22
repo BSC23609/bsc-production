@@ -141,3 +141,4 @@ tr.muted-row td{color:#8a96a6}
 .chk{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px}
 .chk input{width:auto}
 pre.tpl{white-space:pre-wrap;background:#f7f9fc;border:1px solid #dfe6ee;border-radius:8px;padding:10px;font-size:13px}
+.fifo{display:inline-block;font-size:10px;font-weight:700;color:#166534;background:#dcfce7;border-radius:10px;padding:1px 7px;vertical-align:middle}

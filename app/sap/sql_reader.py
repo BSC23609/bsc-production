@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 
-from ..calc import price_per_ton
+from ..calc import coil_order, price_per_ton
 
 BATCH_COLS = """
     T0.ItemCode, I.ItemName, T0.DistNumber AS Batch, T0.AbsEntry, Q.WhsCode, Q.Quantity AS OnHand,
@@ -35,6 +35,7 @@ def _batch_row(r: dict) -> dict:
         "heat_no": r.get("U_HeatNo") or "", "tc_no": r.get("U_TestCertifiedNO") or "",
         "pcs": float(r.get("U_Pcs") or 0),
         "cust_code": r.get("U_CustCode") or "", "cust_name": r.get("U_CustName") or "",
+        "in_date": str(r.get("InDate") or "")[:10],
     }
 
 
@@ -103,8 +104,8 @@ class SqlReader:
             sql += (" AND (T0.DistNumber LIKE %s OR T0.U_CoilNo LIKE %s OR T0.ItemCode LIKE %s"
                     " OR I.ItemName LIKE %s OR T0.U_Mothercoil LIKE %s)")
             params += [like] * 5
-        sql += " ORDER BY T0.InDate DESC, T0.AbsEntry DESC"
-        return [_batch_row(r) for r in self._all(sql, tuple(params))]
+        sql += " ORDER BY Q.Quantity ASC, T0.InDate ASC, T0.AbsEntry ASC"   # small to big, then FIFO
+        return coil_order([_batch_row(r) for r in self._all(sql, tuple(params))])
 
     def batch(self, item, batch, whs=""):
         sql = f"SELECT TOP 1 {BATCH_COLS} {BATCH_FROM} WHERE T0.ItemCode = %s AND T0.DistNumber = %s"

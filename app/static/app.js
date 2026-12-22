@@ -154,3 +154,24 @@ function whsBin(whs0) {
     pickBin() { const x = this.bins.find(z => z.abs == this.bin_abs); this.bin_code = x ? x.code : ""; },
   };
 }
+
+
+/* ---------------- FIFO coil picking: smallest first, then oldest ---------------- */
+function ageDays(d) {
+  const t = Date.parse(d); return isNaN(t) ? "" : Math.max(0, Math.floor((Date.now() - t) / 86400000));
+}
+/* first row in the (already ordered) list with the same item and warehouse */
+function fifoFirst(b, list) {
+  const f = (list || []).find(r => r.item_code === b.item_code && r.whs === b.whs);
+  return !!f && f.batch === b.batch && (list || []).filter(r => r.item_code === b.item_code && r.whs === b.whs).length > 1;
+}
+async function fifoGuard(b) {
+  try {
+    const j = await getJSON("/api/fifo-check?" + qs({item: b.item_code, batch: b.batch, whs: b.whs}));
+    if (!j || !j.first) return true;
+    const f = j.first;
+    return confirm(`FIFO: coil ${f.batch} (${fmt3(f.on_hand)} t` + (f.in_date ? `, received ${f.in_date}` : "") +
+      `) of the same item should be used first.` + (j.rank ? ` ${b.batch} is number ${j.rank} of ${j.count}.` : "") +
+      `\n\nOK = use ${b.batch} anyway    Cancel = go back and pick another`);
+  } catch (e) { return true; }   // SAP not reachable: do not block the planner
+}

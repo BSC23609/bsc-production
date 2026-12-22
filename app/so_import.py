@@ -17,7 +17,7 @@ import os
 import re
 from io import BytesIO
 
-from .calc import line_weight, r3
+from .calc import coil_order, coil_order_key, line_weight, r3
 
 SO_RE = re.compile(r"\bSO/[A-Z]{1,4}/(\d{3,8})/(\d{2}-\d{2})\b")
 DATE_RE = re.compile(r"^\d{2}/\d{2}/\d{4}$")
@@ -256,10 +256,10 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
         return None, []
     g = (grade or "").upper()
     same = [r for r in cands if g and (r.get("grade") or "").upper().startswith(g)]
-    pool = same or cands
-    enough = sorted([r for r in pool if r["on_hand"] >= need], key=lambda r: r["on_hand"])
-    pick = enough[0] if enough else max(pool, key=lambda r: r["on_hand"])
-    return pick, cands
+    pool = coil_order(same or cands)          # small to big, then oldest first (FIFO)
+    enough = [r for r in pool if r["on_hand"] >= need]
+    pick = enough[0] if enough else pool[-1]
+    return pick, coil_order(cands)
 
 
 def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
@@ -297,10 +297,10 @@ def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
 
 
 def split_over_coils(g: dict, cands: list[dict]) -> list[dict]:
-    """One coil is not enough: share the pieces over several coils (same grade first, biggest first), one draft
-    per coil. Pieces are whole; each piece weighs what the SO line says per piece."""
+    """One coil is not enough: share the pieces over several coils (same grade first; then small to big and oldest
+    first, so part coils are used up), one draft per coil. Pieces are whole; each weighs what the SO line says."""
     gr = (g["grade"] or "").upper()
-    coils = sorted(cands, key=lambda r: (not (r.get("grade") or "").upper().startswith(gr), -r["on_hand"]))
+    coils = sorted(cands, key=lambda r: (not (r.get("grade") or "").upper().startswith(gr), coil_order_key(r)))
     left = [{**ln, "pw": ln["qty"] / ln["pcs"], "left": ln["pcs"]} for ln in g["lines"]]
     parts = []
     for coil in coils:
