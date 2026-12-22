@@ -148,7 +148,7 @@ The tunnel needs the server to reach Cloudflare **outbound** on TCP and UDP port
 
 ```yaml
 ingress:
-  - hostname: production.bharatsteels.in
+  - hostname: prod.bharatsteels.in
     service: http://localhost:8077
 ```
 
@@ -161,7 +161,7 @@ ingress:
 
 ## Shop floor tablets
 
-Once the tunnel is up (stage 4), open `https://production.bharatsteels.in/floor`, sign in with a *production* role user, and use the browser's *Add to Home screen* so it opens full screen.
+Once the tunnel is up (stage 4), open `https://prod.bharatsteels.in/floor`, sign in with a *production* role user, and use the browser's *Add to Home screen* so it opens full screen.
 Give each line its own login if you want the register to show who entered what.
 
 ## Day-to-day

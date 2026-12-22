@@ -95,7 +95,7 @@ def test_seeded_catalogue(admin):
     assert keys == {"bsc-portal", "qms", "metfraa-portal", "worktracker", "ats", "mis", "sales-trainer", "it-assets",
                     "sail-branding", "crm", "docs", "production"}
     prod = db_app("production")
-    assert prod.launch_mode == "link" and prod.sso_url == "https://production.bharatsteels.in/auth/sso"
+    assert prod.launch_mode == "link" and prod.sso_url == "https://prod.bharatsteels.in/auth/sso"
     assert prod.identity_field == "email"
     docs = db_app("docs")
     assert docs.launch_mode == "sso" and docs.sso_url == "https://docs.bharatsteels.in/api/sso"

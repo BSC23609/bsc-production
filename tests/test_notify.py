@@ -40,7 +40,7 @@ def net(monkeypatch):
                         .post(url, **{k: v for k, v in kw.items() if k != "timeout"}))
     for k, v in {"GRAPH_TENANT_ID": "t", "GRAPH_CLIENT_ID": "c", "GRAPH_CLIENT_SECRET": "s",
                  "MAIL_SENDER": "ai@bharatsteels.in", "WATI_API_URL": "https://live-server.wati.io/123",
-                 "WATI_TOKEN": "abc", "APP_BASE_URL": "https://production.bharatsteels.in"}.items():
+                 "WATI_TOKEN": "abc", "APP_BASE_URL": "https://prod.bharatsteels.in"}.items():
         monkeypatch.setenv(k, v)
 
 
@@ -69,12 +69,12 @@ def test_settings_page_and_push_alert(c, net):
     mail = [x for x in SENT if "sendMail" in str(x.url)][0]
     m = json.loads(mail.content)["message"]
     assert "SO 28531" in m["subject"] and "ASHOK LEYLAND LIMITED" in m["subject"] and "[DEMO]" in m["subject"]
-    assert "https://production.bharatsteels.in/wo/" in m["body"]["content"] and "JW-012344" in m["body"]["content"]
+    assert "https://prod.bharatsteels.in/wo/" in m["body"]["content"] and "JW-012344" in m["body"]["content"]
     assert {r["emailAddress"]["address"] for r in m["toRecipients"]} == {"prod@bharatsteels.in", "planning@bharatsteels.in"}
     wa = [x for x in SENT if "sendTemplateMessage" in str(x.url)][0]
     b = json.loads(wa.content)
     assert b["template_name"] == "bsc_prod_ready_link" and len(b["parameters"]) == 5
-    assert re.fullmatch(r"https://production\.bharatsteels\.in/wo/\d+", b["parameters"][4]["value"])
+    assert re.fullmatch(r"https://prod\.bharatsteels\.in/wo/\d+", b["parameters"][4]["value"])
     assert all("\n" not in p["value"] for p in b["parameters"])
     assert b["parameters"][1]["value"] == "ASHOK LEYLAND LIMITED" and b["parameters"][3]["value"] == "2.296"
     assert wa.headers["authorization"] == "Bearer abc"
@@ -87,7 +87,7 @@ def test_link_for_several_items_and_login_return(c, net):
     c.post("/sales/push", data={"pick": ["28522:0", "28522:1"]})
     b = json.loads([x for x in SENT if "sendTemplateMessage" in str(x.url)][0].content)
     link = b["parameters"][4]["value"]
-    assert link == "https://production.bharatsteels.in/ready?so=28522"
+    assert link == "https://prod.bharatsteels.in/ready?so=28522"
     r = ok(c.get("/ready?so=28522"), "SO 28522")
     assert "SO 28531" not in r.text
     from fastapi.testclient import TestClient

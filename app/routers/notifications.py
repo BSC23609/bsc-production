@@ -16,7 +16,7 @@ TEMPLATE_BODY = ("Sales order {{1}} is ready for production.\n\n"
                  "Open it: {{5}}\n\n"
                  "Please check the coil, pick the process and press Generate program.\n- BSC Production")
 TEMPLATE_SAMPLES = ["SO 28531 (RFP-2627-00001)", "ASHOK LEYLAND LIMITED", "7.8x1250x2500 12pcs", "2.296",
-                    "https://production.bharatsteels.in/wo/1"]
+                    "https://prod.bharatsteels.in/wo/1"]
 
 
 @router.get("")

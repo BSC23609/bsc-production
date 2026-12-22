@@ -8,7 +8,7 @@ from .security import hash_password, new_app_secret
 # The group's apps. Keys never change once people are linked to them (grants, "ID in that app"
 # and the APPDB_<KEY> lookup setting all hang off the key). Each app starts as a plain link and is
 # switched to "Single sign-on" in Admin → Apps once that app has its receiver and secret deployed.
-CATALOGUE_VERSION = "catalogue_2026_12_21"  # + Production (production.bharatsteels.in)
+CATALOGUE_VERSION = "catalogue_2026_12_21"  # + Production (prod.bharatsteels.in)
 # Old tiles removed for good (with their access lists) when this version is applied.
 REMOVED_KEYS = ("visitor-gatepass", "digital-reports", "metfraa-costing")
 CATALOGUE = [
@@ -45,7 +45,7 @@ CATALOGUE = [
          url="https://docs.bharatsteels.in", identity_field="employee_code", sso_path="/api/sso", launch_mode="sso"),
     dict(key="production", name="Production", company="BSC", icon="grid", sort_order=25,
          description="CTL and shearing production: work orders, shop floor, posting to SAP",
-         url="https://production.bharatsteels.in", identity_field="email"),  # receiver at /auth/sso
+         url="https://prod.bharatsteels.in", identity_field="email"),  # receiver at /auth/sso
     dict(key="it-assets", name="IT Assets & Vault", company="GROUP", icon="lock", sort_order=50,
          description="Asset register and password vault",
          url="https://it-valute.vercel.app", identity_field="email"),
