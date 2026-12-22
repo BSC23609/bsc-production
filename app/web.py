@@ -13,7 +13,7 @@ from .security import ROLES, can
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
-BUILD = "PRD-05"
+BUILD = "PRD-06"
 
 STATUS_CLASS = {
     "Planning": "s-grey", "Released": "s-blue", "In Production": "s-amber", "Closed": "s-green",

@@ -51,6 +51,7 @@
   {% if can('users') %}
   <div class="grp">Admin</div>
   <a href="/users" class="{{ 'on' if p.startswith('/users') }}">Users</a>
+  <a href="/notifications" class="{{ 'on' if p.startswith('/notifications') }}">Notifications</a>
   <a href="/system" class="{{ 'on' if p.startswith('/system') }}">System &amp; SAP check</a>
   {% endif %}
 </nav>

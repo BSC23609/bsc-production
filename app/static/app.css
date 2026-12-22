@@ -136,3 +136,8 @@ table.t tr.tot td{background:#f3f6fa;font-weight:600}
 .sotot{color:var(--muted)}.sotot b{color:var(--blue-ink);font-size:18px}
 .pushbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;position:sticky;top:64px;z-index:5;background:var(--bg,#f4f6f9);padding:6px 0}
 tr.muted-row td{color:#8a96a6}
+.notified{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px}
+.chk input{width:auto}
+pre.tpl{white-space:pre-wrap;background:#f7f9fc;border:1px solid #dfe6ee;border-radius:8px;padding:10px;font-size:13px}

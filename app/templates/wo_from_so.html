@@ -52,6 +52,9 @@
     {% for w in r.existing %}<a href="/wo/{{ w.id }}">{{ w.doc_no }}</a> ({{ w.status }}){{ ', ' if not loop.last }}{% endfor %}.
     {% if from_sap %}Those lines were left out.{% else %}Nothing new was made. Tick "Make new drafts even if..." to create them again.{% endif %}</div>
   {% endif %}
+  {% if r.notified %}<div class="notified">
+    {% for ch, n in r.notified.items() %}<span class="st {{ 's-green' if n.ok else 's-amber' }}">{{ {'mail':'Mail','whatsapp':'WhatsApp','none':'Alert'}[ch] }}: {{ n.msg }}</span> {% endfor %}
+    <span class="small muted">Production team alert</span></div>{% endif %}
   {% for d in r.drafts %}{% set w = d.wo %}{% set g = d.group %}
   <div class="draft">
     <div class="drow">

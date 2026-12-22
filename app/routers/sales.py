@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import notify
 from ..db import get_db
 from ..models import WoOutput, WorkOrder
 from ..sap import get_sap
@@ -120,4 +121,5 @@ async def push(request: Request, user=Depends(need("plan")), db: Session = Depen
         res["so"] = so
         res.update(make_drafts(db, sap, so, user, "sap"))
         db.commit()
+        res["notified"] = notify.notify_push(db, so, res["drafts"], notify.base_url_of(request), user.name, "Open SO")
     return render(request, "wo_from_so.html", user, results=results, from_sap=True)

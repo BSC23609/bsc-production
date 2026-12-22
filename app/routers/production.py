@@ -377,6 +377,10 @@ async def wo_from_so(request: Request, files: list[UploadFile] = File(...),
         plan = make_drafts(db, sap, so, user, how, (data, up.filename or "sales_order.pdf"))
         res.update(plan)
         db.commit()
+        from .. import notify
+        res["notified"] = notify.notify_push(db, so, res["drafts"], notify.base_url_of(request), user.name,
+                                             "SO upload")
+        db.commit()
     return render(request, "wo_from_so.html", user, results=results)
 
 

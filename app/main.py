@@ -12,7 +12,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .config import BASE_DIR, settings
 from .db import SessionLocal, init_db
-from .routers import api, core, floor, masters, production, reports, sales
+from .routers import api, core, floor, masters, notifications, production, reports, sales
 from .security import NotLoggedIn, SetupNeeded, ensure_admin
 from .web import render
 
@@ -73,6 +73,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), na
 app.include_router(core.router)
 app.include_router(reports.router)
 app.include_router(sales.router)
+app.include_router(notifications.router)
 app.include_router(masters.router)
 app.include_router(production.router)
 app.include_router(api.router)

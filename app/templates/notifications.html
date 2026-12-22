@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Notifications</h1>
+  <div class="muted">When a sales order is pushed to production (Open SO or SO upload), the production team gets a mail and a WhatsApp with the work orders.</div></div></div>
+
+<div class="grid2">
+<form class="card" method="post" action="/notifications">
+  <h2>Who gets the alert</h2>
+  <label>Email addresses (one per line)</label>
+  <textarea name="emails" rows="5" placeholder="production@bharatsteels.in">{{ cfg.emails|join('\n') }}</textarea>
+  <label class="chk"><input type="checkbox" name="mail_on" {{ 'checked' if cfg.mail_on }}> Send mail</label>
+  <div style="height:10px"></div>
+  <label>WhatsApp numbers (one per line, 10 digits or with 91)</label>
+  <textarea name="phones" rows="5" placeholder="9876543210">{{ cfg.phones|join('\n') }}</textarea>
+  <label class="chk"><input type="checkbox" name="wa_on" {{ 'checked' if cfg.wa_on }}> Send WhatsApp</label>
+  <div class="actions" style="margin-top:12px"><button class="btn">Save</button></div>
+</form>
+
+<div class="card">
+  <h2>Channels</h2>
+  <table class="t">
+    <tr><td><b>Mail</b></td><td>{% if mail_mode %}<span class="st s-green">Ready</span> via {{ 'Microsoft 365' if mail_mode == 'graph' else 'SMTP' }} from {{ sender }}
+      {% else %}<span class="st s-amber">Not set up</span>{% endif %}</td></tr>
+    <tr><td><b>WhatsApp</b></td><td>{% if wa_ready %}<span class="st s-green">Ready</span> via WATI, template <code>{{ template }}</code>
+      {% else %}<span class="st s-amber">Not set up</span>{% endif %}</td></tr>
+  </table>
+  <form method="post" action="/notifications/test" style="margin-top:12px">
+    <button class="btn sec">Send a test alert to the list</button></form>
+  <details style="margin-top:14px"><summary class="small"><b>Settings to add in Vercel</b> (Settings, Environment Variables, then redeploy)</summary>
+    <div class="small" style="margin-top:8px">
+    <p><b>Mail through Microsoft 365</b> (same Azure app the other BSC apps use): <code>GRAPH_TENANT_ID</code>, <code>GRAPH_CLIENT_ID</code>,
+      <code>GRAPH_CLIENT_SECRET</code>, <code>MAIL_SENDER</code> (for example ai@bharatsteels.in).<br>
+      Or SMTP: <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>MAIL_SENDER</code>.</p>
+    <p><b>WhatsApp through WATI</b>: <code>WATI_API_URL</code>, <code>WATI_TOKEN</code>, and <code>WATI_WO_TEMPLATE</code> if the template name differs from <code>bsc_prod_new_wo</code>.</p>
+    <p><b>WATI template to create</b> (category Utility, language English, name <code>{{ template }}</code>), body:</p>
+    <pre class="tpl">{{ body }}</pre>
+    <p>Sample values: {{ '{{1}}' }} SO 28530 (WO-2627-00012), {{ '{{2}}' }} ASHOK LEYLAND LIMITED, {{ '{{3}}' }} 5.8x1250x2500 42pcs, {{ '{{4}}' }} 5.976</p>
+    </div></details>
+</div>
+</div>
+
+<div class="card" style="margin-top:16px"><h2>Recent alerts</h2>
+<table class="t"><tr><th>When</th><th>Sales order</th><th>Work orders</th><th>From</th><th>Mail</th><th>WhatsApp</th></tr>
+{% for e in log %}<tr><td class="small">{{ e.at }}</td><td>{{ e.so }}</td><td class="small">{{ e.wos|join(', ') }}</td><td class="small">{{ e.source }} · {{ e.who }}</td>
+  <td class="small">{% if e.mail %}<span class="{{ '' if e.mail.ok else 'bad-t' }}">{{ e.mail.msg }}</span>{% elif e.none %}{{ e.none.msg }}{% endif %}</td>
+  <td class="small">{% if e.whatsapp %}<span class="{{ '' if e.whatsapp.ok else 'bad-t' }}">{{ e.whatsapp.msg }}</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No alerts sent yet.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
