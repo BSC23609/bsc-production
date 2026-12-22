@@ -284,6 +284,13 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
 
 
 # ====================================================================== ready for production
+@router.get("/go/{code}")
+def go(code: str, user=Depends(current_user)):
+    """Target of the WhatsApp button (https://<app>/go/w12 or /go/s28522)."""
+    from ..notify import go_target
+    return back(go_target(code))
+
+
 @router.get("/ready")
 def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_user), db: Session = Depends(get_db)):
     """Sales orders pushed by Sales, waiting for Production to prepare them (coil, process, program)."""

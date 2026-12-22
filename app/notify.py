@@ -163,7 +163,7 @@ def wa_param(v) -> str:
     return re.sub(r" {5,}", "    ", s)[:300]
 
 
-def send_whatsapp(phones: list[str], params: list) -> tuple[bool, str]:
+def send_whatsapp(phones: list[str], params: dict) -> tuple[bool, str]:
     if not phones:
         return False, "no WhatsApp numbers"
     if not wa_ready():
@@ -171,7 +171,7 @@ def send_whatsapp(phones: list[str], params: list) -> tuple[bool, str]:
     import httpx
     base = env("WATI_API_URL").rstrip("/")
     body = {"template_name": wa_template(), "broadcast_name": f"prod_{datetime.now():%Y%m%d%H%M}",
-            "parameters": [{"name": str(i + 1), "value": wa_param(v)} for i, v in enumerate(params)]}
+            "parameters": [{"name": k, "value": wa_param(v)} for k, v in params.items()]}
     ok, bad = 0, []
 
     def one(ph):
@@ -241,16 +241,27 @@ process and press Generate program to make the work orders.</p>
 </div>"""
     sizes = "; ".join(sorted({f"{o.thick:g}x{o.width:g}" + (f"x{o.length:g}" if o.length else "") + f" {int(o.planned_pcs or 0)}pcs"
                               for d in drafts for o in d["wo"].outputs}))
-    wa = [f"{so['so_ref']} ({wo_nos})", so["bill_to"], sizes[:250], f"{tons:.3f}", item_link(base_url, so, drafts)]
+    wa = {"so_no": f"{so['so_ref']} ({wo_nos})", "customer": so["bill_to"], "sizes": sizes[:250],
+          "tons": f"{tons:.3f}", "link": link_code(so, drafts)}
     return subject, body, wa
 
 
-def item_link(base_url: str, so: dict, drafts: list[dict]) -> str:
-    """One item: its page (same page after Generate program, it becomes the work order). Several: that SO's list."""
+def link_code(so: dict, drafts: list[dict]) -> str:
+    """End of the WhatsApp button link https://<app>/go/<code> (WhatsApp lets only the end of a button link change).
+    One item: w<id> opens it (same page after Generate program, it becomes the work order).
+    Several: s<SO no.> opens Ready for production for that SO."""
     if len(drafts) == 1 and drafts[0]["wo"].id:
-        return f"{base_url}/wo/{drafts[0]['wo'].id}"
+        return f"w{drafts[0]['wo'].id}"
     num = getattr(drafts[0]["wo"], "so_num", None) or "".join(ch for ch in str(so.get("so_ref", "")) if ch.isdigit())
-    return f"{base_url}/ready?so={num}" if num else f"{base_url}/ready"
+    return f"s{num}" if num else "ready"
+
+
+def go_target(code: str) -> str:
+    if code[:1] == "w" and code[1:].isdigit():
+        return f"/wo/{code[1:]}"
+    if code[:1] == "s" and code[1:].isdigit():
+        return f"/ready?so={code[1:]}"
+    return "/ready"
 
 
 def base_url_of(request) -> str:

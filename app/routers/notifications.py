@@ -11,18 +11,18 @@ from ..web import back, flash, render
 
 router = APIRouter(prefix="/notifications")
 
-TEMPLATE_BODY = ("Sales order {{1}} is ready for production.\n\n"
-                 "Customer: {{2}}\nSizes: {{3}}\nTotal: {{4}} t\n\n"
-                 "Open it: {{5}}\n\n"
+TEMPLATE_BODY = ("Sales order {{so_no}} is ready for production.\n\n"
+                 "Customer: {{customer}}\nSizes: {{sizes}}\nTotal: {{tons}} t\n\n"
                  "Please check the coil, pick the process and press Generate program.\n- BSC Production")
-TEMPLATE_SAMPLES = ["SO 28531 (RFP-2627-00001)", "ASHOK LEYLAND LIMITED", "7.8x1250x2500 12pcs", "2.296",
-                    "https://prod.bharatsteels.in/wo/1"]
+TEMPLATE_BUTTON = ("Visit Website", "Open in BSC Production", "https://prod.bharatsteels.in/go/{{link}}")
+TEMPLATE_SAMPLES = [("so_no", "SO 28531 (RFP-2627-00001)"), ("customer", "ASHOK LEYLAND LIMITED"),
+                    ("sizes", "7.8x1250x2500 12pcs"), ("tons", "2.296"), ("link", "w1")]
 
 
 @router.get("")
 def page(request: Request, user=Depends(need("users")), db: Session = Depends(get_db)):
     return render(request, "notifications.html", user, cfg=notify.load(db), mail_mode=notify.mail_mode(),
-                  wa_ready=notify.wa_ready(), template=notify.wa_template(), body=TEMPLATE_BODY, samples=TEMPLATE_SAMPLES,
+                  wa_ready=notify.wa_ready(), template=notify.wa_template(), body=TEMPLATE_BODY, button=TEMPLATE_BUTTON, samples=TEMPLATE_SAMPLES,
                   log=notify.recent(db), sender=notify.env("MAIL_SENDER"))
 
 
