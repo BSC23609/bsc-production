@@ -54,7 +54,7 @@
     <dt>Process</dt><dd>{{ wo.process_type.name if wo.process_type else '-' }}</dd>
     <dt>Machine / operator</dt><dd>{{ wo.machine.name if wo.machine else '-' }} / {{ wo.operator.name if wo.operator else '-' }}</dd>
     {% if wo.stage_name %}<dt>This work order</dt><dd>Process {{ wo.stage_no or 1 }}: {{ wo.stage_name }}</dd>
-    {% else %}<dt>Stages</dt><dd>{% for s in wo.stages %}{{ s.priority }}. {{ s.process_type.name }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</dd>{% endif %}
+    {% endif %}
     {% if wo.card_code %}<dt>{{ 'Vendor' if wo.wo_type == 'SUB' else 'Customer' }}</dt><dd>{{ wo.card_code }} {{ wo.card_name }}</dd>{% endif %}
     {% if wo.so_entry %}<dt>Sales order</dt><dd>SO {{ wo.so_num }} line {{ (wo.so_line or 0) + 1 }}</dd>{% endif %}
     <dt>Remarks</dt><dd>{{ wo.remarks or '-' }}</dd>

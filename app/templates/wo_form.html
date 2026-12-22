@@ -77,18 +77,6 @@
   <input type="hidden" name="so_line" :value="so ? so.line : -1">
 </div>
 
-<div class="card">
-  <h2>Stages (in priority order)</h2>
-  <div class="grid g4">
-  {% for p in process_types %}{% set i = loop.index0 %}
-    <div class="chk"><input type="checkbox" name="stage[{{ i }}][on]" :checked="stageOn[{{ p.id }}] !== undefined">
-      <input type="hidden" name="stage[{{ i }}][process_type_id]" value="{{ p.id }}">
-      <span style="flex:1">{{ p.name }}</span>
-      <input name="stage[{{ i }}][priority]" inputmode="numeric" style="width:56px" placeholder="#" :value="stageOn[{{ p.id }}] || ''"></div>
-  {% endfor %}
-  </div>
-</div>
-
 <div class="card tbl-wrap">
   <h2>Planned output</h2>
   <table class="t edit"><tr><th>#</th><th>Output item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Pcs</th><th class="n">Est. t</th><th>Planned t</th><th>Whs</th><th>Bin</th><th></th></tr>

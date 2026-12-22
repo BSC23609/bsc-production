@@ -233,10 +233,10 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
                                    planned_qty=r3(qty), out_whs=r.get("out_whs") or settings.default_output_whs,
                                    out_bin_abs=fint(r.get("out_bin_abs")), out_bin_code=r.get("out_bin_code") or "",
                                    so_line=fint(r.get("so_line")) if str(r.get("so_line") or "").strip() != "" else None))
+    # the stage list is no longer entered by hand: it follows the process type (and the program, if generated)
     wo.stages.clear()
-    for r in form_rows(f, "stage"):
-        if r.get("on") and fint(r.get("process_type_id")):
-            wo.stages.append(WoStage(process_type_id=fint(r["process_type_id"]), priority=fint(r.get("priority"), 1)))
+    if wo.process_type_id:
+        wo.stages.append(WoStage(process_type_id=wo.process_type_id, priority=wo.stage_no or 1))
     db.commit()
     flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
     return back(f"/wo/{wo.id}")
