@@ -146,6 +146,16 @@ SAMPLE_SO_LINES = (
 )
 
 
+SO_HEADERS = {   # PO, executive, ship-to, due date for the sample orders
+    1036313: ("SM/PO/2026/884", "VARSHA.K", "SRI MURUGAN ENGINEERING WORKS", "2026-12-16"),
+    28529: ("6080026681", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
+    28530: ("6080026682", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
+    28531: ("6080026683", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
+    28522: ("57", "VARSHA.K", "BHARKATH STEEL CORPORATION", "2026-12-23"),
+    28505: ("GD/BS/2627/10(R)", "VENKADESH BABU", "G D ENGINEERS AND CONTRACTORS PRIVATE LIMITED", "2026-12-26"),
+}
+
+
 class MockSap:
     def __init__(self):
         self._lock = threading.Lock()
@@ -252,6 +262,20 @@ class MockSap:
         q = (q or "").lower()
         return [r for r in rows if not q or q in str(r["num"]) or q in r["card_name"].lower()
                 or q in r["item_code"].lower() or q in r["item_name"].lower()][:limit]
+
+    def open_orders(self, q="", date_from="", date_to="", limit=1000):
+        q = (q or "").lower()
+        out = []
+        for r in self.so_lines("", 10000):
+            po, ex, ship, due = SO_HEADERS.get(r["num"], ("", "", "", r["date"]))
+            if date_from and r["date"] < date_from or date_to and r["date"] > date_to:
+                continue
+            if q and not any(q in str(v).lower() for v in (r["num"], r["card_name"], r["item_code"], r["item_name"], po)):
+                continue
+            out.append({**r, "po": po, "executive": ex, "ship_to": ship, "due": due, "whs": "11",
+                        "open_pcs": round(r["pcs"] * r["open_qty"] / r["qty"]) if r["qty"] and r["pcs"] else 0})
+        out.sort(key=lambda r: (r["date"], r["entry"]), reverse=True)
+        return out[:limit]
 
     def partners(self, q="", card_type="", limit=50):
         rows = [{"code": "BSC00211", "name": "SRI MURUGAN ENGINEERING WORKS", "type": "C"},

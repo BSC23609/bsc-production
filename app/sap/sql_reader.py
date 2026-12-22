@@ -146,6 +146,34 @@ class SqlReader:
                  "thick": float(r.get("U_VSPTHIK") or 0), "width": float(r.get("U_VSPWIDT") or 0),
                  "prod_req": r.get("U_ProdReq") or ""} for r in rows]
 
+    def open_orders(self, q="", date_from="", date_to="", limit=1000):
+        """Open sales order lines with header details, newest first (Open SO screen)."""
+        like = f"%{q}%"
+        rows = self._all(f"""SELECT TOP {int(limit)} H.DocEntry, H.DocNum, H.DocDate, H.DocDueDate, H.CardCode,
+                H.CardName, H.NumAtCard, H.ShipToCode, S.SlpName, L.LineNum, L.ItemCode, L.Dscription, L.Quantity,
+                L.OpenQty, L.U_Pcs, L.U_VSPLENGT, L.U_VSPTHIK, L.U_VSPWIDT, L.U_ProdReq, L.WhsCode
+            FROM ORDR H JOIN RDR1 L ON L.DocEntry = H.DocEntry
+            LEFT JOIN OSLP S ON S.SlpCode = H.SlpCode
+            WHERE L.LineStatus = 'O' AND H.CANCELED = 'N' AND L.OpenQty > 0
+              AND H.DocDate >= %s AND H.DocDate <= %s
+              AND (CAST(H.DocNum AS NVARCHAR(20)) LIKE %s OR H.CardName LIKE %s OR L.ItemCode LIKE %s
+                   OR L.Dscription LIKE %s OR H.NumAtCard LIKE %s)
+            ORDER BY H.DocDate DESC, H.DocEntry DESC, L.LineNum""",
+                         (date_from or "2000-01-01", date_to or "2099-12-31", like, like, like, like, like))
+        out = []
+        for r in rows:
+            qty, open_q, pcs = float(r["Quantity"] or 0), float(r["OpenQty"] or 0), float(r.get("U_Pcs") or 0)
+            out.append({"entry": int(r["DocEntry"]), "num": int(r["DocNum"]), "date": str(r["DocDate"])[:10],
+                        "due": str(r.get("DocDueDate") or "")[:10], "card_code": r["CardCode"],
+                        "card_name": r["CardName"], "po": r.get("NumAtCard") or "", "ship_to": r.get("ShipToCode") or "",
+                        "executive": r.get("SlpName") or "", "line": int(r["LineNum"]), "item_code": r["ItemCode"],
+                        "item_name": r["Dscription"] or "", "qty": qty, "open_qty": open_q, "pcs": pcs,
+                        "open_pcs": round(pcs * open_q / qty) if qty and pcs else 0,
+                        "length": float(r.get("U_VSPLENGT") or 0), "thick": float(r.get("U_VSPTHIK") or 0),
+                        "width": float(r.get("U_VSPWIDT") or 0), "prod_req": r.get("U_ProdReq") or "",
+                        "whs": r.get("WhsCode") or ""})
+        return out
+
     def partners(self, q="", card_type="", limit=50):
         like = f"%{q}%"
         sql = f"SELECT TOP {int(limit)} CardCode, CardName, CardType FROM OCRD WHERE (CardCode LIKE %s OR CardName LIKE %s)"

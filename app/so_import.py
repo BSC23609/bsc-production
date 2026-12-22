@@ -264,15 +264,16 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
 
 def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
     """Group the cuttable lines by coil size and choose a coil for each group. No database writes."""
-    sap_lines = match_so_lines(sap, so)
+    sap_lines = [] if so.get("from_sap") else match_so_lines(sap, so)
     groups: dict[tuple, dict] = {}
     skipped = []
     for ln in so["lines"]:
         if not ln["cuttable"]:
             skipped.append({**ln, "why": "not a cut-to-size plate or sheet (no processing)"})
             continue
-        item = match_item(sap, ln)
-        sl = next((s for s in sap_lines if _norm(s["item_name"]) == _norm(ln["description"])), None)
+        item = ln["item"] if "item" in ln else match_item(sap, ln)
+        sl = ln["sap_line"] if "sap_line" in ln else \
+            next((s for s in sap_lines if _norm(s["item_name"]) == _norm(ln["description"])), None)
         theo = line_weight(ln["thick"], ln["width"], ln["length"], ln["pcs"], density) if ln["pcs"] else 0
         warn = ""
         if theo and ln["qty"] and abs(theo - ln["qty"]) / ln["qty"] * 100 > warn_pct:
@@ -292,7 +293,7 @@ def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
             out_groups.extend(split_over_coils(g, cands))
         else:
             out_groups.append(g)
-    return {"groups": out_groups, "skipped": skipped, "sap_found": bool(sap_lines)}
+    return {"groups": out_groups, "skipped": skipped, "sap_found": bool(sap_lines) or bool(so.get("from_sap"))}
 
 
 def split_over_coils(g: dict, cands: list[dict]) -> list[dict]:
@@ -326,3 +327,25 @@ def split_over_coils(g: dict, cands: list[dict]) -> list[dict]:
         parts.append({**g, "lines": rest, "need": r3(sum(x["qty"] for x in rest)), "coil": None, "coil_short": 0,
                       "split": True})
     return parts
+
+
+# ----------------------------------------------------------------------------- from SAP open sales orders
+def so_from_sap(rows: list[dict]) -> dict:
+    """Open SO lines of ONE sales order (from sap.open_orders) in the same shape the PDF reader gives.
+    Sizes come from the item name; if it does not carry them, from the line's thickness/width/length fields."""
+    h = rows[0]
+    so = {"so_ref": f"SO {h['num']}", "so_num": h["num"], "so_date": h["date"], "po_no": h.get("po", ""),
+          "executive": h.get("executive", ""), "bill_to": h["card_name"], "ship_to": h.get("ship_to", ""),
+          "bill_gstin": "", "ship_gstin": "", "payment_terms": "", "lines": [], "from_sap": True}
+    for r in rows:
+        ln = parse_size(r["item_name"])
+        if not ln["cuttable"] and r.get("thick") and r.get("width") and r.get("length"):
+            ln.update({"thick": r["thick"], "width": r["width"], "length": r["length"],
+                       "cuttable": bool(ln["product"] or "CTL" in r["item_name"].upper())})
+        ln.update({"sno": r["line"] + 1, "raw": r["item_name"], "qty": r3(r["open_qty"]),
+                   "pcs": int(r.get("open_pcs") or 0), "rate": 0.0, "charges": 0.0, "amount": 0.0,
+                   "item": {"code": r["item_code"], "name": r["item_name"]},
+                   "sap_line": {k: r[k] for k in ("entry", "num", "line", "card_code", "card_name", "item_name")}})
+        so["lines"].append(ln)
+    so["total_qty"] = r3(sum(x["qty"] for x in so["lines"]))
+    return so

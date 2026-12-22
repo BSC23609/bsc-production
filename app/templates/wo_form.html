@@ -61,9 +61,9 @@
     <label class="req">Search open sales order lines (SO no., customer, item)</label>
     <input x-model="q" @input="search()" @focus="search()" autocomplete="off">
     <div class="pop" x-show="open && results.length"><template x-for="s in results"><div class="row" @click="chooseSo(s); open=false">
-      <b x-text="`SO ${s.num} / line ${s.line}`"></b> &middot; <span x-text="s.card_name"></span><br>
+      <b x-text="`SO ${s.num} / line ${s.line + 1}`"></b> &middot; <span x-text="s.card_name"></span><br>
       <span class="small muted" x-text="`${s.item_code} ${s.item_name} | open ${fmt3(s.open_qty)} t | ${s.pcs || ''} pcs | L ${s.length || '-'}`"></span></div></template></div>
-    <template x-if="so"><div class="note" style="margin-top:8px" x-text="`SO ${so.num} line ${so.line} - ${so.card_name}`"></div></template>
+    <template x-if="so"><div class="note" style="margin-top:8px" x-text="`SO ${so.num} line ${so.line + 1} - ${so.card_name}`"></div></template>
   </div>
   <div x-show="t !== 'MTO'" class="picker" x-data="lookup('partners', () => ({type: t === 'SUB' ? 'S' : 'C'}))" @click.outside="open=false">
     <label class="req">Search business partner</label>
@@ -105,7 +105,8 @@
     <td><input :name="`out[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:50px"></td>
     <td><select :name="`out[${i}][out_bin_abs]`" x-model="row.out_bin_abs" @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''" style="width:150px">
         <option value="0">-</option><template x-for="b in (binLists[row.out_whs] || [])"><option :value="b.abs" x-text="b.code" :selected="b.abs==row.out_bin_abs"></option></template></select>
-        <input type="hidden" :name="`out[${i}][out_bin_code]`" :value="row.out_bin_code"></td>
+        <input type="hidden" :name="`out[${i}][out_bin_code]`" :value="row.out_bin_code">
+        <input type="hidden" :name="`out[${i}][so_line]`" :value="row.so_line ?? ''"></td>
     <td><button type="button" class="btn danger sm" @click="outputs.splice(i,1)">x</button></td>
   </tr></template>
   <tfoot><tr><td colspan="7">Total planned</td><td></td><td class="n" x-text="fmt3(totalPlanned())"></td><td colspan="3"></td></tr></tfoot>

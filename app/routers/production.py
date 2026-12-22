@@ -140,7 +140,7 @@ def _wo_json(wo):
         "card_code": wo.card_code, "card_name": wo.card_name,
         "stages": [{"process_type_id": s.process_type_id, "priority": s.priority} for s in wo.stages],
         "outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade", "thick", "width", "length",
-                                                 "planned_pcs", "planned_qty", "out_whs", "out_bin_abs", "out_bin_code")}
+                                                 "planned_pcs", "planned_qty", "out_whs", "out_bin_abs", "out_bin_code", "so_line")}
                     for o in wo.outputs],
     }
 
@@ -224,7 +224,8 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
         wo.outputs.append(WoOutput(line_no=i, item_code=r["item_code"], item_name=r.get("item_name") or "",
                                    grade=r.get("grade") or "", thick=t, width=w, length=l, planned_pcs=pcs,
                                    planned_qty=r3(qty), out_whs=r.get("out_whs") or settings.default_output_whs,
-                                   out_bin_abs=fint(r.get("out_bin_abs")), out_bin_code=r.get("out_bin_code") or ""))
+                                   out_bin_abs=fint(r.get("out_bin_abs")), out_bin_code=r.get("out_bin_code") or "",
+                                   so_line=fint(r.get("so_line")) if str(r.get("so_line") or "").strip() != "" else None))
     wo.stages.clear()
     for r in form_rows(f, "stage"):
         if r.get("on") and fint(r.get("process_type_id")):
@@ -293,10 +294,49 @@ def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> W
         wo.outputs.append(WoOutput(line_no=i, item_code=it.get("code", ""), item_name=(it.get("name") or ln["description"])[:200],
                                    grade=ln["grade"], thick=ln["thick"], width=ln["width"], length=ln["length"],
                                    planned_pcs=ln["pcs"], planned_qty=r3(ln["qty"]),
-                                   out_whs=settings.default_output_whs))
+                                   out_whs=settings.default_output_whs,
+                                   so_line=(ln.get("sap_line") or {}).get("line")))
     if ctl_id:
         wo.stages.append(WoStage(process_type_id=ctl_id, priority=1))
     return wo
+
+
+def make_drafts(db, sap, so: dict, user, how: str, file: tuple | None = None) -> dict:
+    """Plan and create the draft work orders for one sales order (from a PDF or from SAP). Caller commits."""
+    from ..so_import import plan_drafts
+    ctl = db.execute(select(ProcessType).where(ProcessType.code == "CTL")).scalar_one_or_none()
+    plan = plan_drafts(sap, so, settings.density, settings.weight_warn_pct)
+    drafts = []
+    for g in plan["groups"]:
+        wo = _draft_from_group(db, sap, so, g, user, ctl.id if ctl else None)
+        db.flush()
+        if file:
+            _save_so_file(db, wo.id, file[0], file[1], user.username)
+        audit(db, user.username, "CREATE_FROM_SO", "WO", wo.id, f"{so['so_ref']} ({how})")
+        checks = []
+        if not g["coil"] and g.get("split"):
+            checks.append("Stock coils do not cover these pieces: pick another coil when it arrives.")
+        elif not g["coil"]:
+            checks.append(f"No {g['thick']:g} x {g['width']:g} {g['grade']} coil in stock: pick the input coil.")
+        elif g["coil_short"]:
+            checks.append(f"Picked coil has {g['coil_short']:.3f} t less than needed: plan a second coil.")
+        if g.get("split"):
+            checks.append("The order needs more than one coil, so it was shared over several drafts (one per coil). "
+                          "Check the pieces on each.")
+        elif g["coil_count"] > 1:
+            checks.append(f"{g['coil_count']} matching coils in stock; the smallest that covers the order was picked.")
+        for ln in g["lines"]:
+            if not ln.get("item"):
+                checks.append(f"SO line {ln['sno']}: no SAP item named \"{ln['description']}\"; pick the output item.")
+            if ln.get("warn"):
+                checks.append(f"SO line {ln['sno']}: {ln['warn']}.")
+            if not ln["pcs"]:
+                checks.append(f"SO line {ln['sno']}: no piece count on the order; enter the pieces.")
+        if not wo.so_entry:
+            checks.append("SAP sales order not found: link it before release.")
+        checks.append("Pick the output bin for each line.")
+        drafts.append({"wo": wo, "group": g, "checks": checks})
+    return {"drafts": drafts, "skipped": plan["skipped"], "sap_found": plan["sap_found"]}
 
 
 @router.post("/wo/from-so")
@@ -304,11 +344,10 @@ async def wo_from_so(request: Request, files: list[UploadFile] = File(...),
                      user=Depends(need("plan")), db: Session = Depends(get_db)):
     from starlette.concurrency import run_in_threadpool
 
-    from ..so_import import SoReadError, plan_drafts, read_document
+    from ..so_import import SoReadError, read_document
     form = await request.form()
     again = form.get("again") == "on"
     sap = get_sap()
-    ctl = db.execute(select(ProcessType).where(ProcessType.code == "CTL")).scalar_one_or_none()
     results = []
     for up in files[:10]:
         data = await up.read()
@@ -329,40 +368,14 @@ async def wo_from_so(request: Request, files: list[UploadFile] = File(...),
         res["so"], res["how"] = so, how
         existing = []
         if so["so_num"]:
-            existing = db.execute(select(WorkOrder).where(WorkOrder.remarks.like(f"From {so['so_ref']}%"),
-                                                          WorkOrder.status != "Cancelled")).scalars().all()
+            existing = db.execute(select(WorkOrder).where(
+                or_(WorkOrder.so_num == so["so_num"], WorkOrder.remarks.like(f"From {so['so_ref']}%")),
+                WorkOrder.status != "Cancelled")).scalars().all()
         if existing and not again:
             res["existing"] = existing
             continue
-        plan = plan_drafts(sap, so, settings.density, settings.weight_warn_pct)
-        res["skipped"] = plan["skipped"]
-        res["sap_found"] = plan["sap_found"]
-        for g in plan["groups"]:
-            wo = _draft_from_group(db, sap, so, g, user, ctl.id if ctl else None)
-            db.flush()
-            _save_so_file(db, wo.id, data, up.filename or "sales_order.pdf", user.username)
-            audit(db, user.username, "CREATE_FROM_SO", "WO", wo.id, f"{so['so_ref']} ({how})")
-            checks = []
-            if not g["coil"] and g.get("split"):
-                checks.append("Stock coils do not cover these pieces: pick another coil when it arrives.")
-            elif not g["coil"]:
-                checks.append(f"No {g['thick']:g} x {g['width']:g} {g['grade']} coil in stock: pick the input coil.")
-            elif g["coil_short"]:
-                checks.append(f"Picked coil has {g['coil_short']:.3f} t less than needed: plan a second coil.")
-            if g.get("split"):
-                checks.append("The order needs more than one coil, so it was shared over several drafts (one per coil). "
-                              "Check the pieces on each.")
-            elif g["coil_count"] > 1:
-                checks.append(f"{g['coil_count']} matching coils in stock; the smallest that covers the order was picked.")
-            for ln in g["lines"]:
-                if not ln.get("item"):
-                    checks.append(f"SO line {ln['sno']}: no SAP item named \"{ln['description']}\"; pick the output item.")
-                if ln.get("warn"):
-                    checks.append(f"SO line {ln['sno']}: {ln['warn']}.")
-            if not wo.so_entry:
-                checks.append("SAP sales order not found: link it before release.")
-            checks.append("Pick the output bin for each line.")
-            res["drafts"].append({"wo": wo, "group": g, "checks": checks})
+        plan = make_drafts(db, sap, so, user, how, (data, up.filename or "sales_order.pdf"))
+        res.update(plan)
         db.commit()
     return render(request, "wo_from_so.html", user, results=results)
 

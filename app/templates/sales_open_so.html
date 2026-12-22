@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Open sales orders</h1>
+  <div class="muted">Open lines read live from SAP. Tick the lines to cut and push them to production as draft work orders.</div></div>
+  <span class="sp"></span>
+  <form class="actions">
+    <input name="q" value="{{ q }}" placeholder="SO no., customer, item or PO" style="width:230px">
+    <input type="date" name="d1" value="{{ d1 }}" style="width:150px"><input type="date" name="d2" value="{{ d2 }}" style="width:150px">
+    <select name="show" style="width:170px"><option value="pending" {{ 'selected' if show == 'pending' }}>To push only</option>
+      <option value="all" {{ 'selected' if show == 'all' }}>All open orders</option></select>
+    <button class="btn">Show</button></form></div>
+{% if err %}<div class="flash err">Could not read SAP: {{ err }}</div>{% endif %}
+
+<div class="kpis">
+  <div class="kpi"><span>Sales orders</span><b>{{ totals.orders }}</b></div>
+  <div class="kpi"><span>Lines to push</span><b>{{ totals.lines }}</b></div>
+  <div class="kpi"><span>Tons to push</span><b>{{ totals.tons|qty }}</b><small>t</small></div>
+</div>
+
+<form method="post" action="/sales/push" x-data="{busy:false}" @submit="setTimeout(() => busy = true)">
+<input type="hidden" name="back" value="/sales/open-so?q={{ q|urlencode }}&d1={{ d1 }}&d2={{ d2 }}&show={{ show }}">
+{% if orders %}
+<div class="pushbar"><span class="muted small">Ticked lines on every order below are pushed together.</span><span class="sp"></span>
+  <button class="btn" :disabled="busy">Push all ticked to production</button></div>
+{% endif %}
+{% for o in orders %}
+<div class="card socard">
+  <div class="sohd">
+    <div><span class="sono">SO {{ o.num }}</span> <span class="muted small">{{ o.date|dt }}{% if o.due %} · due {{ o.due|dt }}{% endif %}</span>
+      <div class="cust">{{ o.card_name }}</div>
+      <div class="small muted">{% if o.po %}PO {{ o.po }}{% endif %}{% if o.executive %} · {{ o.executive }}{% endif %}{% if o.ship_to and o.ship_to != o.card_name %} · ship to {{ o.ship_to }}{% endif %}</div></div>
+    <span class="sp"></span>
+    <div class="sotot"><b>{{ o.open_qty|qty }}</b> t open</div>
+    {% if o.to_push %}<button class="btn" name="only" value="{{ o.num }}" :disabled="busy">Push to production</button>
+    {% else %}<span class="st s-green">In production</span>{% endif %}
+  </div>
+  {% if o.other_wos %}<div class="small muted" style="margin:6px 0">Work orders made for this SO earlier:
+    {% for w in o.other_wos %}<a href="/wo/{{ w.id }}">{{ w.doc_no }}</a> ({{ w.status }}){{ ', ' if not loop.last }}{% endfor %}</div>{% endif %}
+  <table class="t">
+    <tr><th style="width:34px"></th><th>Line</th><th>Item</th><th class="n">Size</th><th class="n">Open t</th><th class="n">Open pcs</th><th>Status</th></tr>
+    {% for ln in o.lines %}
+    <tr class="{{ 'muted-row' if ln.state != 'push' }}">
+      <td>{% if ln.state == 'push' %}<input type="checkbox" name="pick" value="{{ o.num }}:{{ ln.line }}" checked>{% endif %}</td>
+      <td>{{ ln.line + 1 }}</td>
+      <td>{{ ln.item_code }}<div class="small muted">{{ ln.item_name }}</div></td>
+      <td class="n">{% if ln.size.thick %}{{ ln.size.thick|n }} × {{ ln.size.width|n }} × {{ (ln.size.length or ln.length)|n if (ln.size.length or ln.length) else 'CTL' }}{% elif ln.thick %}{{ ln.thick|n }} × {{ ln.width|n }}{% if ln.length %} × {{ ln.length|n }}{% endif %}{% endif %}</td>
+      <td class="n">{{ ln.open_qty|qty }}</td>
+      <td class="n">{{ ln.open_pcs or '' }}</td>
+      <td>{% if ln.state == 'done' %}{% for w in ln.wos %}<a href="/wo/{{ w.id }}">{{ w.doc_no }}</a> <span class="small muted">{{ w.status }}</span>{{ ', ' if not loop.last }}{% endfor %}
+          {% elif ln.state == 'push' %}<span class="st s-amber">Not pushed</span>
+          {% else %}<span class="small muted">No cutting (trading)</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<div class="card"><p class="muted">{% if show == 'pending' %}No open sales order lines waiting for production in these dates.{% else %}No open sales orders in these dates.{% endif %}</p></div>
+{% endfor %}
+</form>
+{% endblock %}

@@ -64,7 +64,7 @@ def _upload(c, *names, again=False):
 
 
 def test_upload_creates_drafts(c):
-    r = ok(_upload(c, "SO_28530.pdf", "SO_28505.pdf"), "SO/MA/028530/26-27", "ASHOK LEYLAND LIMITED",
+    r = ok(_upload(c, "SO_28530.pdf", "SO_28505.pdf", again=True), "SO/MA/028530/26-27", "ASHOK LEYLAND LIMITED",
            "JW-012340", "Check and save", "Print job card", "VIZAG MS ANGLE")
     wos = re.findall(r'href="/wo/(\d+)/edit"', r.text)
     assert len(wos) == 1 + 4   # 28505: 16x1500 shared over two coils, 20x1500, 20x2000
@@ -85,7 +85,7 @@ def test_upload_creates_drafts(c):
 
 
 def test_draft_saves_releases_and_prints(c):
-    r = _upload(c, "SO_28531.pdf")
+    r = _upload(c, "SO_28531.pdf", again=True)
     wid = re.findall(r'href="/wo/(\d+)/edit"', r.text)[0]
     ok(c.get(f"/wo/{wid}/edit"), "JW-012344", "HR PLATE 7.8X1250X2500XE250")
     ok(c.get(f"/wo/{wid}/card"), "JOB CARD", "JW-012344", "SO/MA/028531/26-27")

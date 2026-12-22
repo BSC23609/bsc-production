@@ -37,6 +37,15 @@ Rules built in:
   what to do if it fails.
 - Upgrading from PRD-01 keeps all data; new columns are added on start.
 
+## Sales: open SO from SAP (PRD-05)
+
+Menu **Sales -> Open SO (from SAP)** lists every open sales order line read live from SAP (date range, search by
+SO no., customer, item or PO; "To push only" hides orders already in production). Lines that need cutting are
+ticked; trading lines (angles etc.) cannot be ticked. **Push to production** on an order (or **Push all ticked**)
+makes draft work orders exactly like the PDF upload: grouped by coil size, coil picked from stock, SAP SO line
+linked on every output line. Pushed lines show their work order and are not offered again. The shop-floor
+screen is no longer in the menu.
+
 ## Work orders from a sales order PDF (PRD-04)
 
 Work orders -> **From sales order (PDF)** (or *Upload sales order* in the menu). Drop one or more SO PDFs:

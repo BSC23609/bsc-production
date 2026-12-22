@@ -129,3 +129,10 @@ table.t tr.tot td{background:#f3f6fa;font-weight:600}
 .dno{font-size:17px;font-weight:800;color:var(--blue-ink)}
 .checks{margin:8px 0 0;padding-left:18px;color:#92400e;font-size:13px}
 .bad-t{color:#b91c1c;font-weight:600}
+.socard{margin-bottom:14px}
+.sohd{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.sono{font-size:18px;font-weight:800;color:var(--blue-ink)}
+.cust{font-weight:700;margin-top:2px}
+.sotot{color:var(--muted)}.sotot b{color:var(--blue-ink);font-size:18px}
+.pushbar{display:flex;align-items:center;gap:10px;margin:0 0 12px;position:sticky;top:64px;z-index:5;background:var(--bg,#f4f6f9);padding:6px 0}
+tr.muted-row td{color:#8a96a6}

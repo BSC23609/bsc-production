@@ -239,6 +239,7 @@ class WoOutput(Base):
     out_whs: Mapped[str] = mapped_column(String(10), default="11")
     out_bin_abs: Mapped[int] = mapped_column(Integer, default=0)
     out_bin_code: Mapped[str] = mapped_column(String(60), default="")
+    so_line: Mapped[int | None] = mapped_column(Integer, nullable=True)   # SAP sales order line (RDR1.LineNum)
     wo: Mapped[WorkOrder] = relationship(back_populates="outputs")
 
 

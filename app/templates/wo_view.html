@@ -49,7 +49,7 @@
     <dt>Machine / operator</dt><dd>{{ wo.machine.name if wo.machine else '-' }} / {{ wo.operator.name if wo.operator else '-' }}</dd>
     <dt>Stages</dt><dd>{% for s in wo.stages %}{{ s.priority }}. {{ s.process_type.name }}{{ ', ' if not loop.last }}{% else %}-{% endfor %}</dd>
     {% if wo.card_code %}<dt>{{ 'Vendor' if wo.wo_type == 'SUB' else 'Customer' }}</dt><dd>{{ wo.card_code }} {{ wo.card_name }}</dd>{% endif %}
-    {% if wo.so_entry %}<dt>Sales order</dt><dd>SO {{ wo.so_num }} line {{ wo.so_line }}</dd>{% endif %}
+    {% if wo.so_entry %}<dt>Sales order</dt><dd>SO {{ wo.so_num }} line {{ (wo.so_line or 0) + 1 }}</dd>{% endif %}
     <dt>Remarks</dt><dd>{{ wo.remarks or '-' }}</dd>
   </dl>
 </div>
