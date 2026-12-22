@@ -285,9 +285,11 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
 
 # ====================================================================== ready for production
 @router.get("/ready")
-def ready_list(request: Request, q: str = "", user=Depends(current_user), db: Session = Depends(get_db)):
+def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_user), db: Session = Depends(get_db)):
     """Sales orders pushed by Sales, waiting for Production to prepare them (coil, process, program)."""
     s = select(WorkOrder).where(WorkOrder.status == "Ready").order_by(WorkOrder.id)
+    if so:
+        s = s.where(WorkOrder.so_num == so)
     if q:
         like = f"%{q}%"
         s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.card_name.like(like), WorkOrder.remarks.like(like),

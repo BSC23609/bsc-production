@@ -5,7 +5,7 @@ environment variables / config, so secrets never sit in the database:
 
   Mail (Microsoft 365 Graph, preferred):  GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET, MAIL_SENDER
   Mail (SMTP, fallback):                  SMTP_HOST, SMTP_PORT (587), SMTP_USER, SMTP_PASSWORD, MAIL_SENDER
-  WhatsApp (WATI):                        WATI_API_URL, WATI_TOKEN, WATI_WO_TEMPLATE (default bsc_prod_new_wo)
+  WhatsApp (WATI):                        WATI_API_URL, WATI_TOKEN, WATI_WO_TEMPLATE (default bsc_prod_ready_link)
   Links in the messages:                  APP_BASE_URL (else the address the user is on)
 """
 from __future__ import annotations
@@ -43,7 +43,7 @@ def wa_ready() -> bool:
 
 
 def wa_template() -> str:
-    return env("WATI_WO_TEMPLATE", "bsc_prod_new_wo")
+    return env("WATI_WO_TEMPLATE", "bsc_prod_ready_link")
 
 
 # ----------------------------------------------------------------------------- settings (who gets it)
@@ -241,8 +241,16 @@ process and press Generate program to make the work orders.</p>
 </div>"""
     sizes = "; ".join(sorted({f"{o.thick:g}x{o.width:g}" + (f"x{o.length:g}" if o.length else "") + f" {int(o.planned_pcs or 0)}pcs"
                               for d in drafts for o in d["wo"].outputs}))
-    wa = [f"{so['so_ref']} ({wo_nos})", so["bill_to"], sizes[:250], f"{tons:.3f}"]
+    wa = [f"{so['so_ref']} ({wo_nos})", so["bill_to"], sizes[:250], f"{tons:.3f}", item_link(base_url, so, drafts)]
     return subject, body, wa
+
+
+def item_link(base_url: str, so: dict, drafts: list[dict]) -> str:
+    """One item: its page (same page after Generate program, it becomes the work order). Several: that SO's list."""
+    if len(drafts) == 1 and drafts[0]["wo"].id:
+        return f"{base_url}/wo/{drafts[0]['wo'].id}"
+    num = getattr(drafts[0]["wo"], "so_num", None) or "".join(ch for ch in str(so.get("so_ref", "")) if ch.isdigit())
+    return f"{base_url}/ready?so={num}" if num else f"{base_url}/ready"
 
 
 def base_url_of(request) -> str:

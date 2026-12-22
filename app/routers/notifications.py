@@ -11,14 +11,18 @@ from ..web import back, flash, render
 
 router = APIRouter(prefix="/notifications")
 
-TEMPLATE_BODY = ("New production order {{1}} has been pushed for {{2}}. Sizes: {{3}}. Total {{4}} tons. "
-                 "Please prepare it in Ready for production and generate the program. - BSC Production")
+TEMPLATE_BODY = ("Sales order {{1}} is ready for production.\n\n"
+                 "Customer: {{2}}\nSizes: {{3}}\nTotal: {{4}} t\n\n"
+                 "Open it: {{5}}\n\n"
+                 "Please check the coil, pick the process and press Generate program.\n- BSC Production")
+TEMPLATE_SAMPLES = ["SO 28531 (RFP-2627-00001)", "ASHOK LEYLAND LIMITED", "7.8x1250x2500 12pcs", "2.296",
+                    "https://production.bharatsteels.in/wo/1"]
 
 
 @router.get("")
 def page(request: Request, user=Depends(need("users")), db: Session = Depends(get_db)):
     return render(request, "notifications.html", user, cfg=notify.load(db), mail_mode=notify.mail_mode(),
-                  wa_ready=notify.wa_ready(), template=notify.wa_template(), body=TEMPLATE_BODY,
+                  wa_ready=notify.wa_ready(), template=notify.wa_template(), body=TEMPLATE_BODY, samples=TEMPLATE_SAMPLES,
                   log=notify.recent(db), sender=notify.env("MAIL_SENDER"))
 
 

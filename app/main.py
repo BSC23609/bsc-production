@@ -84,6 +84,8 @@ app.include_router(floor.router)
 def not_logged_in(request: Request, exc: NotLoggedIn):
     if request.url.path.startswith("/api/"):
         return HTMLResponse("Not logged in", status_code=401)
+    if request.method == "GET" and request.url.path not in ("/", "/login"):   # e.g. link from WhatsApp / mail
+        request.session["next"] = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return RedirectResponse("/login", status_code=303)
 
 

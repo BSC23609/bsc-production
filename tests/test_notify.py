@@ -1,3 +1,4 @@
+import re
 """Push-to-production alerts: mail (Graph) and WhatsApp (WATI), with all network calls faked."""
 import json
 
@@ -59,7 +60,7 @@ def test_parse():
 
 
 def test_settings_page_and_push_alert(c, net):
-    ok(c.get("/notifications"), "Who gets the alert", "Ready", "Microsoft 365", "bsc_prod_new_wo")
+    ok(c.get("/notifications"), "Who gets the alert", "Ready", "Microsoft 365", "bsc_prod_ready_link", "Open it: {{5}}")
     ok(c.post("/notifications", data={"emails": "prod@bharatsteels.in\nplanning@bharatsteels.in", "mail_on": "on",
                                       "phones": "9876543210\n9800000000", "wa_on": "on"}, follow_redirects=True),
        "2 email address(es), 2 WhatsApp number(s)")
@@ -72,12 +73,30 @@ def test_settings_page_and_push_alert(c, net):
     assert {r["emailAddress"]["address"] for r in m["toRecipients"]} == {"prod@bharatsteels.in", "planning@bharatsteels.in"}
     wa = [x for x in SENT if "sendTemplateMessage" in str(x.url)][0]
     b = json.loads(wa.content)
-    assert b["template_name"] == "bsc_prod_new_wo" and len(b["parameters"]) == 4
+    assert b["template_name"] == "bsc_prod_ready_link" and len(b["parameters"]) == 5
+    assert re.fullmatch(r"https://production\.bharatsteels\.in/wo/\d+", b["parameters"][4]["value"])
     assert all("\n" not in p["value"] for p in b["parameters"])
     assert b["parameters"][1]["value"] == "ASHOK LEYLAND LIMITED" and b["parameters"][3]["value"] == "2.296"
     assert wa.headers["authorization"] == "Bearer abc"
     ok(c.get("/notifications"), "SO 28531", "Open SO")
     assert "Prepare" in r.text and "RFP-" in r.text
+
+
+def test_link_for_several_items_and_login_return(c, net):
+    SENT.clear()
+    c.post("/sales/push", data={"pick": ["28522:0", "28522:1"]})
+    b = json.loads([x for x in SENT if "sendTemplateMessage" in str(x.url)][0].content)
+    link = b["parameters"][4]["value"]
+    assert link == "https://production.bharatsteels.in/ready?so=28522"
+    r = ok(c.get("/ready?so=28522"), "SO 28522")
+    assert "SO 28531" not in r.text
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as anon:   # someone opening the WhatsApp link who is not logged in
+        r = anon.get("/ready?so=28522", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/login"
+        r = anon.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=False)
+        assert r.headers["location"] == "/ready?so=28522"
 
 
 def test_no_setup_never_blocks_push(c, monkeypatch):

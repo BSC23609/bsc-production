@@ -35,11 +35,12 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if not u or not u.active or not verify_password(password, u.password_hash):
         flash(request, "Wrong user name or password.", "err")
         return back("/login")
+    nxt = request.session.get("next") or "/"
     request.session.clear()
     request.session["uid"] = u.id
     if password == "admin123":
         flash(request, "You are using the default password. Change it now under My password.", "warn")
-    return back("/")
+    return back(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
 
 
 # ---------------------------------------------------------------- single sign-on from the group portal

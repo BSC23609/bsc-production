@@ -31,10 +31,11 @@
     <p><b>Mail through Microsoft 365</b> (same Azure app the other BSC apps use): <code>GRAPH_TENANT_ID</code>, <code>GRAPH_CLIENT_ID</code>,
       <code>GRAPH_CLIENT_SECRET</code>, <code>MAIL_SENDER</code> (for example ai@bharatsteels.in).<br>
       Or SMTP: <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>MAIL_SENDER</code>.</p>
-    <p><b>WhatsApp through WATI</b>: <code>WATI_API_URL</code>, <code>WATI_TOKEN</code>, and <code>WATI_WO_TEMPLATE</code> if the template name differs from <code>bsc_prod_new_wo</code>.</p>
+    <p><b>WhatsApp through WATI</b>: <code>WATI_API_URL</code>, <code>WATI_TOKEN</code>, and <code>WATI_WO_TEMPLATE</code> if the template name differs from <code>bsc_prod_ready_link</code>.</p>
     <p><b>WATI template to create</b> (category Utility, language English, name <code>{{ template }}</code>), body:</p>
     <pre class="tpl">{{ body }}</pre>
-    <p>Sample values: {{ '{{1}}' }} SO 28530 (WO-2627-00012), {{ '{{2}}' }} ASHOK LEYLAND LIMITED, {{ '{{3}}' }} 5.8x1250x2500 42pcs, {{ '{{4}}' }} 5.976</p>
+    <p>Sample values:{% for v in samples %} <b>{{ '{{' }}{{ loop.index }}{{ '}}' }}</b> {{ v }}{% if not loop.last %},{% endif %}{% endfor %}</p>
+    <p>{{ '{{5}}' }} is the link: one item opens that item (it stays the same page after Generate program); several items open Ready for production for that SO. If someone is not logged in, the app logs them in and then opens the link.</p>
     </div></details>
 </div>
 </div>
