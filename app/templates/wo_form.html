@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% from "_macros.html" import item_cell, batch_picker %}
 {% block content %}
-<div class="head"><div><h1>{{ wo.doc_no if wo else 'New work order' }}</h1><div class="muted">Saved as Planning. Release locks the plan.</div></div></div>
+{% set ready = wo and wo.status == 'Ready' %}
+<div class="head"><div><h1>{% if ready %}Prepare {{ wo.doc_no }}{% else %}{{ wo.doc_no if wo else 'New work order' }}{% endif %}
+  {% if ready %}<span class="st s-amber">Ready for production</span>{% endif %}</h1>
+  <div class="muted">{% if ready %}Pushed by Sales. Check the coil, pick the process and the output, then press Generate program: it becomes a work order.{% else %}Saved as Planning. Release locks the plan.{% endif %}</div></div></div>
 <form method="post" action="/wo/save" x-data='woForm({{ data|tojson }}, {{ bom_json|tojson }})' x-init="init()">
 {% if wo %}<input type="hidden" name="id" value="{{ wo.id }}">{% endif %}
 <input type="hidden" name="root_wo_id" value="{{ data.root_wo_id or (wo.root_wo_id if wo else '') or '' }}">
@@ -14,8 +17,10 @@
     <div><label>BOM</label>
       <select name="bom_id" x-model="bom_id" @change="applyBom()"><option value="">- none -</option>
         {% for b in boms %}<option value="{{ b.id }}">{{ b.doc_no }} {{ b.name }}</option>{% endfor %}</select></div>
-    <div><label>Process type</label><select name="process_type_id"><option value="">-</option>
-      {% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if wo and wo.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select></div>
+    <div><label>Process type</label><select name="process_type_id" x-model="pt" :disabled="isChild || hasProgram"><option value="">-</option>
+      {% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if wo and wo.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
+      <template x-if="isChild || hasProgram"><input type="hidden" name="process_type_id" :value="pt"></template>
+      <div class="small muted" x-show="steps().length > 1" x-text="steps().map((x, i) => `${i + 1}. ${x}`).join('  →  ')"></div></div>
     <div><label>Priority</label><input name="priority" inputmode="numeric" value="{{ wo.priority if wo else 1 }}"></div>
     <div><label>Machine</label><select name="machine_id"><option value="">-</option>
       {% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if wo and wo.machine_id == m.id }}>{{ m.code }} - {{ m.name }}</option>{% endfor %}</select></div>
@@ -78,7 +83,7 @@
 </div>
 
 <div class="card tbl-wrap">
-  <h2>Planned output</h2>
+  <h2>Planned output<span x-show="steps().length > 1" x-text="` — process 1: ${steps()[0]}`"></span></h2>
   <table class="t edit"><tr><th>#</th><th>Output item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Pcs</th><th class="n">Est. t</th><th>Planned t</th><th>Whs</th><th>Bin</th><th></th></tr>
   <template x-for="(row, i) in outputs" :key="i"><tr>
     <td x-text="i+1"></td>
@@ -103,7 +108,47 @@
   <span class="small muted">&nbsp; Est. t = thick x width x length x {{ settings.density }} x pcs / 1,000,000,000</span>
 </div>
 
+<div class="card tbl-wrap p2card" x-show="showP2()">
+  <h2 x-text="`Planned output — process 2: ${steps()[1] || ''}`"></h2>
+  <div class="small muted" style="margin-bottom:8px">Filled from process 1 (same thickness, width, grade and item). Change it for this process, e.g. the blank sizes for shearing / blanking. Each line says which process-1 line it is cut from.</div>
+  <div class="progform" style="margin-bottom:10px">
+    <label>Pieces<select name="pcs_mode" x-model="pcsMode" @change="if (!p2Dirty) fillP2()">
+      <option value="copy">Same as process 1 (and actual pieces when process 1 is posted)</option>
+      <option value="manual">Enter manually</option></select></label>
+    <button type="button" class="btn sec sm" @click="p2Dirty = false; fillP2()">Fill again from process 1</button>
+  </div>
+  <table class="t edit"><tr><th>From P1 line</th><th>Output item</th><th>Grade</th><th>Thick</th><th>Width</th><th>Length</th><th>Pcs</th><th class="n">Est. t</th><th>Planned t</th><th>Whs</th><th>Bin</th><th></th></tr>
+  <template x-for="(row, i) in p2" :key="i"><tr @input="p2Dirty = true">
+    <td><select :name="`p2[${i}][from_line]`" x-model="row.from_line" style="width:70px">
+      <template x-for="(o, k) in outputs"><option :value="k + 1" x-text="k + 1" :selected="row.from_line == k + 1"></option></template></select></td>
+    {{ item_cell('p2') }}
+    <td><input :name="`p2[${i}][grade]`" x-model="row.grade" style="width:80px"></td>
+    <td><input :name="`p2[${i}][thick]`" x-model="row.thick" inputmode="decimal" style="width:64px"></td>
+    <td><input :name="`p2[${i}][width]`" x-model="row.width" inputmode="decimal" style="width:72px"></td>
+    <td><input :name="`p2[${i}][length]`" x-model="row.length" inputmode="decimal" style="width:72px"></td>
+    <td><input :name="`p2[${i}][planned_pcs]`" x-model="row.planned_pcs" inputmode="numeric" style="width:60px"></td>
+    <td class="n" x-text="fmt3(est(row))"></td>
+    <td><input :name="`p2[${i}][planned_qty]`" x-model="row.planned_qty" inputmode="decimal" style="width:76px" :placeholder="fmt3(est(row))"></td>
+    <td><input :name="`p2[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:50px"></td>
+    <td><select :name="`p2[${i}][out_bin_abs]`" x-model="row.out_bin_abs" @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''" style="width:150px">
+        <option value="0">-</option><template x-for="b in (binLists[row.out_whs] || [])"><option :value="b.abs" x-text="b.code" :selected="b.abs==row.out_bin_abs"></option></template></select>
+        <input type="hidden" :name="`p2[${i}][out_bin_code]`" :value="row.out_bin_code"></td>
+    <td><button type="button" class="btn danger sm" @click="p2.splice(i,1); p2Dirty = true">x</button></td>
+  </tr></template>
+  </table>
+  <div style="height:8px"></div><button type="button" class="btn sec sm" @click="addP2()">+ Add process-2 output</button>
+</div>
+<div class="card" x-show="hasProgram && !isChild"><span class="small">This work order already has its program; open process 2 from the work order page to change its output.</span></div>
+
 <div class="card"><label>Remarks</label><input name="remarks" value="{{ wo.remarks if wo else '' }}"></div>
-<div class="actions"><button class="btn">Save work order</button><a class="btn sec" href="{{ '/wo/%d' % wo.id if wo else '/wo' }}">Back</a></div>
+<div class="actions">
+  {% if ready %}
+    <button class="btn" name="action" value="generate">Generate program</button>
+    <button class="btn sec" name="action" value="save">Save preparation</button>
+  {% else %}
+    <button class="btn" name="action" value="generate" x-show="showP2()">Save &amp; generate program</button>
+    <button class="btn" :class="showP2() ? 'sec' : ''" name="action" value="save">Save work order</button>
+  {% endif %}
+  <a class="btn sec" href="{{ '/ready' if ready else ('/wo/%d' % wo.id if wo else '/wo') }}">Back</a></div>
 </form>
 {% endblock %}

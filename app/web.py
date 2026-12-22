@@ -13,10 +13,10 @@ from .security import ROLES, can
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
-BUILD = "PRD-09"
+BUILD = "PRD-10"
 
 STATUS_CLASS = {
-    "Planning": "s-grey", "Released": "s-blue", "In Production": "s-amber", "Closed": "s-green",
+    "Ready": "s-amber", "Planning": "s-grey", "Released": "s-blue", "In Production": "s-amber", "Closed": "s-green",
     "Cancelled": "s-red", "Draft": "s-grey", "Posted": "s-green", "Failed": "s-red", "Uncertain": "s-amber",
     "Reserved": "s-blue", "Open": "s-blue", "Pending": "s-amber", "Passed": "s-green", "Partly rejected": "s-amber",
 }
@@ -58,7 +58,20 @@ def fmt_n(v):
 
 
 templates.env.filters.update(qty=fmt_qty, amt=fmt_amt, dt=fmt_dt, n=fmt_n)
-templates.env.globals.update(STATUS_CLASS=STATUS_CLASS, WO_TYPES=WO_TYPES, ROLES=ROLES, settings=settings,
+def ready_count() -> int:
+    """Items waiting in Ready for production (menu badge)."""
+    try:
+        from sqlalchemy import func, select
+
+        from .db import SessionLocal
+        from .models import WorkOrder
+        with SessionLocal() as db:
+            return db.execute(select(func.count()).select_from(WorkOrder).where(WorkOrder.status == "Ready")).scalar() or 0
+    except Exception:
+        return 0
+
+
+templates.env.globals.update(ready_count=ready_count, STATUS_CLASS=STATUS_CLASS, WO_TYPES=WO_TYPES, ROLES=ROLES, settings=settings,
                              BUILD=BUILD, posting=lambda: posting_status(settings))
 
 

@@ -77,15 +77,15 @@ def test_settings_page_and_push_alert(c, net):
     assert b["parameters"][1]["value"] == "ASHOK LEYLAND LIMITED" and b["parameters"][3]["value"] == "2.296"
     assert wa.headers["authorization"] == "Bearer abc"
     ok(c.get("/notifications"), "SO 28531", "Open SO")
-    assert "Check and save" in r.text
+    assert "Prepare" in r.text and "RFP-" in r.text
 
 
 def test_no_setup_never_blocks_push(c, monkeypatch):
     for k in ("GRAPH_TENANT_ID", "SMTP_HOST", "WATI_API_URL", "WATI_TOKEN", "MAIL_SENDER"):
         monkeypatch.delenv(k, raising=False)
-    r = ok(c.post("/sales/push", data={"pick": ["28529:0"]}), "Check and save", "mail is not set up",
+    r = ok(c.post("/sales/push", data={"pick": ["28529:0"]}), "Prepare", "mail is not set up",
            "WhatsApp is not set up")
-    assert "WO-" in r.text
+    assert "RFP-" in r.text
 
 
 def test_test_button(c, net):

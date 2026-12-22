@@ -195,6 +195,7 @@ class WorkOrder(Base):
     stage_name: Mapped[str | None] = mapped_column(String(60), nullable=True, default="")
     from_output_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # previous WO's output line
     pcs_from_prev: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    rfp_no: Mapped[str | None] = mapped_column(String(30), nullable=True)   # Ready-for-production number it came from
     # tracking
     completed_qty: Mapped[float] = mapped_column(Float, default=0)
     good_qty: Mapped[float] = mapped_column(Float, default=0)

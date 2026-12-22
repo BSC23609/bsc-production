@@ -26,6 +26,8 @@ def _f(v, default=0.0):
 
 # ---------------------------------------------------------------- work orders
 def release_wo(db: Session, sap, wo: WorkOrder, user: str):
+    if wo.status == "Ready":
+        raise BizError("This is still in Ready for production. Prepare it and press Generate program first.")
     if wo.status != "Planning":
         raise BizError(f"Work order is {wo.status}; only a Planning work order can be released.")
     if not wo.outputs:

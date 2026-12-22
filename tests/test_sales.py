@@ -36,17 +36,17 @@ def test_open_so_lists_sap_orders(c):
 
 def test_push_one_order(c):
     r = ok(c.post("/sales/push", data={"pick": ["28530:0", "28522:0"], "only": "28530"}),
-           "Pushed to production", "SO 28530", "from SAP", "JW-012340", "Check and save")
+           "Sent to production", "SO 28530", "from SAP", "JW-012340", "Prepare", "Ready for production")
     assert "SO 28522" not in r.text                  # only the order whose button was pressed
     wid = re.findall(r'href="/wo/(\d+)/edit"', r.text)[0]
     v = ok(c.get(f"/wo/{wid}"), "Make to Order", "SO 28530 line 1", "6080026682", "HR PLATE 5.8X1250X2500XE250")
     # the line now shows its work order and is no longer offered
     lst = c.get("/sales/open-so", params={"d1": "2026-12-01", "d2": "2026-12-31", "show": "all"}).text
-    assert 'value="28530:0"' not in lst and re.search(r"WO-\d{4}-\d{5}", lst)
+    assert 'value="28530:0"' not in lst and re.search(r"RFP-\d{4}-\d{5}", lst)
     assert "SO 28530" not in c.get("/sales/open-so", params={"d1": "2026-12-01", "d2": "2026-12-31"}).text
     # pushing it again makes nothing new
     again = ok(c.post("/sales/push", data={"pick": ["28530:0"]}), "already have work orders")
-    assert "Check and save" not in again.text
+    assert "Prepare" not in again.text
 
 
 def test_push_several_lines_groups_by_coil(c):

@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block content %}
 {% if from_sap %}
-<div class="head"><div><h1>Pushed to production</h1>
-  <div class="muted">Draft work orders made from the open sales order lines you ticked. Check each, save, then print the job card.</div></div>
+<div class="head"><div><h1>Sent to production</h1>
+  <div class="muted">The ticked lines are now in <a href="/ready">Ready for production</a>. Production prepares them and generates the program, which makes the work orders.</div></div>
   <span class="sp"></span><a class="btn sec" href="/sales/open-so">Back to open SOs</a> <a class="btn sec" href="/wo">All work orders</a></div>
 {% else %}
 <div class="head"><div><h1>Work orders from a sales order</h1>
-  <div class="muted">Upload the sales order PDF from SAP (or a scan / photo). Draft work orders are made for every line that needs cutting.</div></div>
+  <div class="muted">Upload the sales order PDF from SAP (or a scan / photo). Every line that needs cutting goes to Ready for production.</div></div>
   <span class="sp"></span><a class="btn sec" href="/wo">All work orders</a></div>
 
 <div class="card" style="margin-bottom:16px">
@@ -58,12 +58,13 @@
   {% for d in r.drafts %}{% set w = d.wo %}{% set g = d.group %}
   <div class="draft">
     <div class="drow">
-      <div><a class="dno" href="/wo/{{ w.id }}">{{ w.doc_no }}</a> <span class="st s-grey">Draft (Planning)</span>
+      <div><a class="dno" href="/wo/{{ w.id }}">{{ w.doc_no }}</a> <span class="st {{ STATUS_CLASS.get(w.status, 's-grey') }}">{{ 'Ready for production' if w.status == 'Ready' else w.status }}</span>
         <div class="small">Coil size {{ g.thick|n }} × {{ g.width|n }} mm {{ g.grade }} · need {{ g.need|qty }} t</div>
         <div class="small">{% if g.coil %}Coil <b>{{ g.coil.batch }}</b> ({{ g.coil.on_hand|qty }} t, {{ g.coil.whs }}{% if w.input_bin_code %} / {{ w.input_bin_code }}{% endif %}){% else %}<b class="bad-t">No coil picked</b>{% endif %}</div></div>
       <span class="sp"></span>
-      <a class="btn" href="/wo/{{ w.id }}/edit">Check and save</a>
-      <a class="btn sec" href="/wo/{{ w.id }}/card" target="_blank">Print job card</a>
+      {% if w.status == 'Ready' %}{% if can('plan') %}<a class="btn sec" href="/wo/{{ w.id }}/edit">Prepare</a>{% endif %}
+      {% else %}<a class="btn" href="/wo/{{ w.id }}/edit">Check and save</a>
+      <a class="btn sec" href="/wo/{{ w.id }}/card" target="_blank">Print job card</a>{% endif %}
     </div>
     <table class="t"><tr><th>SO line</th><th>Output item</th><th class="n">Size</th><th class="n">Pcs</th><th class="n">Tons</th><th class="n">By size</th></tr>
     {% for ln in g.lines %}<tr><td>{{ ln.sno }}{% if ln.material_no %}<div class="small muted">{{ ln.material_no }}</div>{% endif %}</td>
@@ -72,12 +73,7 @@
       <td class="n {{ 'bad-t' if ln.warn }}">{{ ln.theo|qty if ln.theo else '' }}</td></tr>{% endfor %}
     </table>
     {% if d.checks %}<ul class="checks">{% for c in d.checks %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
-    {% if multi_types %}<form class="progform inline-prog" method="post" action="/wo/{{ w.id }}/program">
-      <input type="hidden" name="back" value="/wo/{{ w.id }}">
-      <span class="small"><b>More than one process?</b></span>
-      <select name="process_type_id">{% for p in multi_types %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
-      <select name="pcs"><option value="copy">Process 2 pieces: same as process 1</option><option value="manual">Process 2 pieces: enter manually</option></select>
-      <button class="btn sec">Generate program</button></form>{% endif %}
+
   </div>
   {% endfor %}
   {% if r.skipped %}<div class="small muted" style="margin-top:8px">Not made into work orders:

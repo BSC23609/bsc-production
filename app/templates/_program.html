@@ -14,7 +14,7 @@
   {% endfor %}
   </div>
 </div>
-{% elif wo.status not in ('Cancelled', 'Closed') and (wo.stage_no or 1) == 1 and can('plan') and multi_types %}
+{% elif wo.status not in ('Cancelled', 'Closed', 'Ready') and (wo.stage_no or 1) == 1 and can('plan') and multi_types %}
 <form class="card prog" method="post" action="/wo/{{ wo.id }}/program">
   <h2>Generate program</h2>
   <div class="small muted" style="margin-bottom:8px">For a job with more than one process: process 1 is this work order; process 2 gets the same thickness, width, grade and item, and takes the batch process 1 produces as its input automatically.</div>

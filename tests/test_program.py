@@ -10,6 +10,7 @@ from app.main import app
 from app.models import ProcessType, WorkOrder
 from app.sap import get_sap, set_sap
 from app.sap.mock import MockSap
+from tests.conftest import wo_form_data
 from tests.test_web import ok
 
 
@@ -59,16 +60,60 @@ def _post_wip(wo_id, pcs):
     return res, wid
 
 
-def test_result_page_offers_program(c):
+def test_push_goes_to_ready_not_work_orders(c):
     r, wid = _push(c, "28530:0")
-    ok(r, "Generate program", "CTL + Fold Back", "Slitting + NCTL")
-    assert ">CTL<" not in re.search(r'<select name="process_type_id">(.*?)</select>', r.text, re.S).group(1)
+    ok(r, "Sent to production", "Ready for production", "RFP-")
+    assert "Generate program" not in r.text                     # production does that, not sales
+    ok(c.get("/ready"), "SO 28530", "RFP-", "Prepare")
+    ok(c.get(f"/wo/{wid}/edit"), "Prepare RFP-", "Generate program", "Save preparation")
+    assert f'href="/wo/{wid}"' not in c.get("/wo").text           # not a work order yet
+    ok(c.get("/wo", params={"status": "Ready"}), "RFP-")
 
 
-def test_single_step_process_refused(c):
+def test_single_step_generate_makes_work_order(c):
     _, wid = _push(c, "28531:0")
-    r = c.post(f"/wo/{wid}/program", data={"process_type_id": _pt("CTL")}, follow_redirects=True)
-    ok(r, "has only one step")
+    r = c.post("/wo/save", data=wo_form_data(wid, process_type_id=_pt("CTL"), action="generate"), follow_redirects=True)
+    ok(r, "is now work order WO-")
+    s = SessionLocal()
+    w = s.get(WorkOrder, wid)
+    assert w.status == "Planning" and w.doc_no.startswith("WO-") and w.rfp_no.startswith("RFP-")
+    assert s.query(WorkOrder).filter_by(root_wo_id=wid).count() == 0
+    s.close()
+    # a WO that is already planned, single step: the program button refuses
+    ok(c.post(f"/wo/{wid}/program", data={"process_type_id": _pt("CTL")}, follow_redirects=True), "has only one step")
+
+
+def test_prepare_with_process2_output_from_form(c):
+    """CTL + Shearing / Blanking: process 2 output planned on the form (two blank sizes from P1 line 1)."""
+    _, wid = _push(c, "28522:4")      # 12 x 1250 x 2500, 3 pcs
+    ok(c.get(f"/wo/{wid}/edit"), "process 2", "Fill again from process 1")
+    p2 = {"p2[0][from_line]": 1, "p2[0][item_code]": "HRC000000000208", "p2[0][grade]": "E250", "p2[0][thick]": 12,
+          "p2[0][width]": 600, "p2[0][length]": 1200, "p2[0][planned_pcs]": 10, "p2[0][planned_qty]": 0.68,
+          "p2[0][out_whs]": "11",
+          "p2[1][from_line]": 1, "p2[1][item_code]": "HRC000000000208", "p2[1][grade]": "E250", "p2[1][thick]": 12,
+          "p2[1][width]": 300, "p2[1][length]": 1250, "p2[1][planned_pcs]": 4, "p2[1][planned_qty]": 0.14,
+          "p2[1][out_whs]": "11"}
+    r = c.post("/wo/save", data=wo_form_data(wid, process_type_id=_pt("CTLSH"), action="generate", pcs_mode="manual",
+                                             **p2), follow_redirects=True)
+    ok(r, "is now work order WO-", "process 1: CTL", "Shearing / Blanking", "Production program")
+    s = SessionLocal()
+    kid = s.query(WorkOrder).filter_by(root_wo_id=wid, stage_no=2).one()
+    sizes = sorted((o.width, o.length, int(o.planned_pcs)) for o in kid.outputs)
+    assert sizes == [(300, 1250, 4), (600, 1200, 10)] and kid.stage_name == "Shearing / Blanking"
+    assert abs(kid.planned_qty - 0.82) < 0.001 and not kid.pcs_from_prev
+    kid_id = kid.id
+    s.close()
+    # editing process 1 later keeps the link to process 2
+    c.post("/wo/save", data=wo_form_data(wid, remarks="changed"))
+    s = SessionLocal()
+    w1 = s.get(WorkOrder, wid)
+    assert s.get(WorkOrder, kid_id).from_output_id == w1.outputs[0].id
+    s.close()
+    res, _ = _post_wip(wid, 3)
+    s = SessionLocal()
+    assert s.get(WorkOrder, kid_id).input_batch.startswith("JW-012358-")
+    assert sorted(int(o.planned_pcs) for o in s.get(WorkOrder, kid_id).outputs) == [4, 10]   # manual stays
+    s.close()
 
 
 def test_program_flow(c):

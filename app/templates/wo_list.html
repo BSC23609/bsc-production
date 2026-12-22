@@ -3,7 +3,7 @@
 <div class="head"><div><h1>Work orders</h1></div><span class="sp"></span>
   <form class="actions">
     <input name="q" value="{{ q }}" placeholder="WO, batch, coil, customer" style="width:220px">
-    <select name="status" style="width:150px"><option value="">All statuses</option>{% for s in ['Planning','Released','In Production','Closed','Cancelled'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select>
+    <select name="status" style="width:150px"><option value="">All statuses</option>{% for s in ['Ready','Planning','Released','In Production','Closed','Cancelled'] %}<option {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}</select>
     <select name="type" style="width:170px"><option value="">All types</option>{% for k, v in WO_TYPES.items() %}<option value="{{ k }}" {{ 'selected' if type == k }}>{{ v }}</option>{% endfor %}</select>
     <button class="btn sec">Filter</button>
   </form>

@@ -32,6 +32,7 @@
   <a href="/sales/open-so" class="{{ 'on' if p.startswith('/sales') }}">Open SO (from SAP)</a>
   <a href="/wo/from-so" class="{{ 'on' if p.startswith('/wo/from-so') }}">Upload sales order</a>{% endif %}
   <div class="grp">Production</div>
+  {% set rc = ready_count() %}<a href="/ready" class="{{ 'on' if p.startswith('/ready') }}">Ready for production{% if rc %} <span class="badge">{{ rc }}</span>{% endif %}</a>
   <a href="/wo" class="{{ 'on' if (p.startswith('/wo') and not p.startswith('/wo/from-so')) or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
   <a href="/wip" class="{{ 'on' if p.startswith('/wip') }}">WIP / completion</a>
   <a href="/quality" class="{{ 'on' if p.startswith('/quality') }}">Quality inspection</a>

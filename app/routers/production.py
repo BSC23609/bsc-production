@@ -122,6 +122,8 @@ def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(
     s = select(WorkOrder).order_by(WorkOrder.id.desc()).limit(300)
     if st:
         s = s.where(WorkOrder.status == st)
+    else:
+        s = s.where(WorkOrder.status != "Ready")   # those are in Ready for production
     if ty:
         s = s.where(WorkOrder.wo_type == ty)
     if q:
@@ -155,7 +157,7 @@ def _wo_json(wo):
 @router.get("/wo/{wid}/edit")
 def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan")), db: Session = Depends(get_db)):
     wo = db.get(WorkOrder, wid) if wid else None
-    if wo and wo.status != "Planning":
+    if wo and wo.status not in ("Planning", "Ready"):
         flash(request, "A released work order cannot be changed.", "err")
         return back(f"/wo/{wo.id}")
     boms = db.execute(select(Bom).where(Bom.active).order_by(Bom.id.desc())).scalars().all()
@@ -179,21 +181,31 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
             data["input"] = b
             data["planned_qty"] = b["on_hand"]
             data["root_wo_id"] = fint(qp.get("root"))
-    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, **_masters(db))
+    from .. import program
+    m = _masters(db)
+    data["steps"] = {str(p.id): program.steps_of(p) for p in m["process_types"]}
+    data["pt"] = str(wo.process_type_id) if wo and wo.process_type_id else ""
+    data["has_program"] = bool(wo and len(program.chain(db, wo)) > 1)
+    data["is_child"] = bool(wo and (wo.stage_no or 1) > 1)
+    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, **m)
 
 
 @router.post("/wo/save")
 async def wo_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
     f = await request.form()
     wo = db.get(WorkOrder, int(f["id"])) if f.get("id") else None
-    if wo and wo.status != "Planning":
+    if wo and wo.status not in ("Planning", "Ready"):
         flash(request, "A released work order cannot be changed.", "err")
         return back(f"/wo/{wo.id}")
+    action = f.get("action") or "save"
     errs = []
     if f.get("wo_type") not in ("MTS", "MTO", "JOB", "SUB"):
         errs.append("Pick the production type.")
     waiting_prev = bool(wo and wo.root_wo_id and (wo.stage_no or 1) > 1 and not f.get("input_batch"))
-    if not waiting_prev and (not f.get("input_item") or not f.get("input_batch") or not f.get("input_whs")):
+    if action == "generate" and not f.get("process_type_id"):
+        errs.append("Pick the process type.")
+    draft_ready = bool(wo and wo.status == "Ready" and action != "generate")   # production saving its preparation
+    if not waiting_prev and not draft_ready and (not f.get("input_item") or not f.get("input_batch") or not f.get("input_whs")):
         errs.append("Pick the input batch.")
     rows = [r for r in form_rows(f, "out") if r.get("item_code")]
     if not rows:
@@ -224,6 +236,7 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
     wo.so_entry, wo.so_num, wo.so_line = fint(f.get("so_entry")), fint(f.get("so_num")), fint(f.get("so_line"), -1)
     wo.root_wo_id = fint(f.get("root_wo_id")) or None
     wo.remarks = (f.get("remarks") or "")[:500]
+    old_lines = {o.id: o.line_no for o in wo.outputs}   # keep the program links (process 2 points at a line)
     wo.outputs.clear()
     for i, r in enumerate(rows, start=1):
         pcs, t, w, l = fnum(r.get("planned_pcs")), fnum(r.get("thick")), fnum(r.get("width")), fnum(r.get("length"))
@@ -233,13 +246,61 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
                                    planned_qty=r3(qty), out_whs=r.get("out_whs") or settings.default_output_whs,
                                    out_bin_abs=fint(r.get("out_bin_abs")), out_bin_code=r.get("out_bin_code") or "",
                                    so_line=fint(r.get("so_line")) if str(r.get("so_line") or "").strip() != "" else None))
+    if old_lines and wo.id:
+        db.flush()
+        new_by_line = {o.line_no: o.id for o in wo.outputs}
+        for ch in db.execute(select(WorkOrder).where(WorkOrder.root_wo_id == wo.id,
+                                                     WorkOrder.from_output_id.in_(list(old_lines)))).scalars():
+            ch.from_output_id = new_by_line.get(old_lines.get(ch.from_output_id), ch.from_output_id)
     # the stage list is no longer entered by hand: it follows the process type (and the program, if generated)
     wo.stages.clear()
     if wo.process_type_id:
         wo.stages.append(WoStage(process_type_id=wo.process_type_id, priority=wo.stage_no or 1))
+    if action == "generate":
+        from .. import program
+        db.flush()
+        rfp = wo.doc_no if wo.status == "Ready" else ""
+        try:
+            made = program.generate(db, wo, wo.process_type_id, f.get("pcs_mode") != "manual", user.username,
+                                    p2_rows=form_rows(f, "p2"))
+        except BizError as e:
+            db.rollback()
+            flash(request, str(e), "err")
+            return back(f"/wo/{wo.id}/edit" if wo.id else "/wo/new")
+        db.commit()
+        msg = (f"{rfp} is now work order {wo.doc_no}" if rfp else f"Work order {wo.doc_no}") + \
+              (f" (process 1: {wo.stage_name})" if made else "") + "."
+        if made:
+            msg += " Process 2: " + ", ".join(f"{w.doc_no} ({w.stage_name})" for w in made) + \
+                   ". It takes its input automatically when process 1 is posted."
+        flash(request, msg + " Check and release.")
+        return back(f"/wo/{wo.id}")
     db.commit()
-    flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
+    if wo.status == "Ready":
+        flash(request, f"{wo.doc_no} saved. It stays in Ready for production until you press Generate program.")
+    else:
+        flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
     return back(f"/wo/{wo.id}")
+
+
+# ====================================================================== ready for production
+@router.get("/ready")
+def ready_list(request: Request, q: str = "", user=Depends(current_user), db: Session = Depends(get_db)):
+    """Sales orders pushed by Sales, waiting for Production to prepare them (coil, process, program)."""
+    s = select(WorkOrder).where(WorkOrder.status == "Ready").order_by(WorkOrder.id)
+    if q:
+        like = f"%{q}%"
+        s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.card_name.like(like), WorkOrder.remarks.like(like),
+                        WorkOrder.input_batch.like(like)))
+    rows = db.execute(s).scalars().all()
+    groups: dict = {}
+    for w in rows:
+        g = groups.setdefault(w.so_num or 0, {"so_num": w.so_num, "card_name": w.card_name, "items": [], "tons": 0.0,
+                                              "first": w.created_at})
+        g["items"].append(w)
+        g["tons"] = r3(g["tons"] + (w.planned_qty or 0))
+    return render(request, "ready_list.html", user, groups=list(groups.values()), q=q, count=len(rows),
+                  tons=r3(sum(w.planned_qty or 0 for w in rows)))
 
 
 # ====================================================================== work orders from a sales order PDF
@@ -266,7 +327,8 @@ def _save_so_file(db, wo_id: int, data: bytes, filename: str, username: str):
 def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> WorkOrder:
     coil = g["coil"]
     first_sl = next((ln["sap_line"] for ln in g["lines"] if ln.get("sap_line")), None)
-    wo = WorkOrder(doc_no=next_no(db, "WO"), wo_type="MTO", status="Planning", plant=settings.plant,
+    # Sales sends it; production prepares it. It becomes a work order (WO number) at Generate program.
+    wo = WorkOrder(doc_no=next_no(db, "RFP"), wo_type="MTO", status="Ready", plant=settings.plant,
                    created_by=user.username, input_item="", input_batch="", input_whs="")
     if coil:
         wo.input_item, wo.input_item_name = coil["item_code"], (coil.get("item_name") or "")[:200]

@@ -56,7 +56,8 @@ def waiting(wo: WorkOrder) -> bool:
     return bool(wo.root_wo_id and (wo.stage_no or 1) > 1 and not wo.input_batch)
 
 
-def _next_wo(db, prev: WorkOrder, o: WoOutput, step_no: int, step_name: str, pt_id: int, copy_pcs: bool, user: str):
+def _next_wo(db, prev: WorkOrder, o: WoOutput, step_no: int, step_name: str, pt_id: int, copy_pcs: bool, user: str,
+             rows: list[dict] | None = None):
     n = WorkOrder(doc_no=next_no(db, "WO"), wo_type=prev.wo_type, status="Planning", plant=prev.plant,
                   created_by=user, input_item="", input_batch="", input_whs="",
                   process_type_id=pt_id, priority=prev.priority, root_wo_id=prev.id, stage_no=step_no,
@@ -68,22 +69,69 @@ def _next_wo(db, prev: WorkOrder, o: WoOutput, step_no: int, step_name: str, pt_
     n.remarks = (f"Process {step_no}: {step_name}. Input = output of {prev.doc_no} line {o.line_no} "
                  f"({o.item_name or o.item_code}), filled in when process {step_no - 1} is posted.")[:500]
     db.add(n)
-    n.outputs.append(WoOutput(line_no=1, item_code=o.item_code, item_name=o.item_name, grade=o.grade, thick=o.thick,
-                              width=o.width, length=o.length, planned_pcs=o.planned_pcs if copy_pcs else 0,
-                              planned_qty=r3(o.planned_qty), out_whs=o.out_whs or settings.default_output_whs,
-                              out_bin_abs=o.out_bin_abs, out_bin_code=o.out_bin_code, so_line=o.so_line))
+    if rows:   # process-2 output planned on the form (e.g. blank sizes for Shearing / Blanking)
+        from .calc import line_weight
+        for r in rows:   # tons left blank on the form = weight by size, else the process-1 line's tons
+            if not _num(r.get("planned_qty")):
+                t, w, ln, pc = (_num(r.get(k)) for k in ("thick", "width", "length", "planned_pcs"))
+                r["planned_qty"] = line_weight(t or o.thick, w or o.width, ln, pc, settings.density) if ln and pc \
+                    else (o.planned_qty if len(rows) == 1 else 0)
+        for i, r in enumerate(rows, start=1):
+            n.outputs.append(WoOutput(line_no=i, item_code=r.get("item_code") or o.item_code,
+                                      item_name=(r.get("item_name") or o.item_name or "")[:200],
+                                      grade=r.get("grade") or o.grade, thick=_num(r.get("thick")) or o.thick,
+                                      width=_num(r.get("width")) or o.width, length=_num(r.get("length")),
+                                      planned_pcs=_num(r.get("planned_pcs")), planned_qty=r3(_num(r.get("planned_qty"))),
+                                      out_whs=r.get("out_whs") or o.out_whs or settings.default_output_whs,
+                                      out_bin_abs=int(_num(r.get("out_bin_abs"))), out_bin_code=r.get("out_bin_code") or "",
+                                      so_line=o.so_line))
+        n.planned_qty = r3(sum(x.planned_qty for x in n.outputs)) or n.planned_qty
+        n.pcs_from_prev = copy_pcs and len(rows) == 1
+    else:
+        n.outputs.append(WoOutput(line_no=1, item_code=o.item_code, item_name=o.item_name, grade=o.grade, thick=o.thick,
+                                  width=o.width, length=o.length, planned_pcs=o.planned_pcs if copy_pcs else 0,
+                                  planned_qty=r3(o.planned_qty), out_whs=o.out_whs or settings.default_output_whs,
+                                  out_bin_abs=o.out_bin_abs, out_bin_code=o.out_bin_code, so_line=o.so_line))
     n.stages.append(WoStage(process_type_id=pt_id, priority=step_no))
     return n
 
 
-def generate(db, wo: WorkOrder, pt_id: int, copy_pcs: bool, user: str, replace: bool = False) -> list[WorkOrder]:
-    """Make the process 2.. work orders for `wo` (process 1). Returns the new work orders."""
+def _num(v) -> float:
+    try:
+        return float(str(v).replace(",", "").strip() or 0)
+    except ValueError:
+        return 0.0
+
+
+def make_work_order(db, wo: WorkOrder, user: str):
+    """Ready for production -> work order: it gets its WO number and goes to Planning."""
+    if wo.status != "Ready":
+        return
+    wo.rfp_no = wo.doc_no
+    wo.doc_no = next_no(db, "WO")
+    wo.status = "Planning"
+    posting.audit(db, user, "TO_WO", "WO", wo.id, f"{wo.rfp_no} -> {wo.doc_no}")
+
+
+def generate(db, wo: WorkOrder, pt_id: int, copy_pcs: bool, user: str, replace: bool = False,
+             p2_rows: list[dict] | None = None) -> list[WorkOrder]:
+    """Make the process 2.. work orders for `wo` (process 1). Returns the new work orders.
+    A Ready-for-production item becomes a work order here (also when its process has only one step).
+    p2_rows: process-2 output planned on the form, each with from_line = process-1 output line number."""
     if (wo.stage_no or 1) > 1:
         raise BizError("Generate the program from the first process of the work order.")
     if wo.status == "Cancelled":
         raise BizError("This work order is cancelled.")
     pt = db.get(ProcessType, pt_id) if pt_id else wo.process_type
+    if pt is None:
+        raise BizError("Pick the process type first.")
     steps = steps_of(pt)
+    if len(steps) < 2 and wo.status == "Ready":
+        make_work_order(db, wo, user)
+        wo.process_type_id, wo.stage_no, wo.stage_name = pt.id, 1, steps[0] if steps else pt.name
+        wo.stages.clear()
+        wo.stages.append(WoStage(process_type_id=pt.id, priority=1))
+        return []
     if len(steps) < 2:
         raise BizError(f"{pt.name if pt else 'This process'} has only one step, so there is no process 2. "
                        "Pick a process such as CTL + Fold Back.")
@@ -99,16 +147,25 @@ def generate(db, wo: WorkOrder, pt_id: int, copy_pcs: bool, user: str, replace: 
         for w in old:
             w.status = "Cancelled"
             posting.audit(db, user, "CANCEL", "WO", w.id, f"{w.doc_no} replaced by a new program")
+    make_work_order(db, wo, user)
     wo.process_type_id = pt.id
     wo.stage_no, wo.stage_name = 1, steps[0]
     wo.stages.clear()
     wo.stages.append(WoStage(process_type_id=pt.id, priority=1))
+    db.flush()
+    by_line: dict[int, list] = {}
+    for r in p2_rows or []:
+        if (r.get("item_code") or r.get("planned_pcs") or r.get("planned_qty") or r.get("length")):
+            by_line.setdefault(int(_num(r.get("from_line")) or 1), []).append(r)
     made, prev_level = [], [wo]
     for k, name in enumerate(steps[1:], start=2):
         level = []
         for prev in prev_level:
             for o in prev.outputs:
-                n = _next_wo(db, prev, o, k, name, pt.id, copy_pcs, user)
+                rows = by_line.get(o.line_no) if (k == 2 and prev is wo and by_line) else None
+                if k == 2 and prev is wo and by_line and not rows:
+                    continue   # the planner left this process-1 line out of process 2
+                n = _next_wo(db, prev, o, k, name, pt.id, copy_pcs, user, rows)
                 db.flush()
                 level.append(n)
                 made.append(n)

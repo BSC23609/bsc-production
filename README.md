@@ -37,6 +37,17 @@ Rules built in:
   what to do if it fails.
 - Upgrading from PRD-01 keeps all data; new columns are added on start.
 
+## Sales -> Ready for production -> Work order (PRD-10)
+
+Sales push sales orders (Open SO or SO upload). They do not become work orders: each line that needs cutting
+lands in **Production -> Ready for production** with an RFP number (menu shows how many are waiting), coil
+suggested (small to big, FIFO) and the production team is alerted. Production opens **Prepare**, checks the coil,
+picks the process type and output; for a two-step process (e.g. CTL + Shearing / Blanking) a second table
+"Planned output - process 2" appears, filled from process 1 (same thickness, width, grade, item; pieces copied or
+manual) and editable (blank sizes, several lines per process-1 line). **Generate program** turns it into a work
+order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
+Work orders list (filter "Ready" shows them).
+
 ## Production program (PRD-08)
 
 For a job with more than one process (CTL + Fold Back, CTL + Shearing / Blanking, Slitting + Fold Back,

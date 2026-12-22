@@ -65,11 +65,11 @@ def _upload(c, *names, again=False):
 
 def test_upload_creates_drafts(c):
     r = ok(_upload(c, "SO_28530.pdf", "SO_28505.pdf", again=True), "SO/MA/028530/26-27", "ASHOK LEYLAND LIMITED",
-           "JW-012340", "Check and save", "Print job card", "VIZAG MS ANGLE")
+           "JW-012340", "Prepare", "Ready for production", "VIZAG MS ANGLE")
     wos = re.findall(r'href="/wo/(\d+)/edit"', r.text)
     assert len(wos) == 1 + 4   # 28505: 16x1500 shared over two coils, 20x1500, 20x2000
     assert "shared over several drafts" in r.text
-    v = ok(c.get(f"/wo/{wos[0]}"), "Planning", "HR PLATE 5.8X1250X2500XE250", "From SO/MA/028530/26-27",
+    v = ok(c.get(f"/wo/{wos[0]}"), "Ready for production", "HR PLATE 5.8X1250X2500XE250", "From SO/MA/028530/26-27",
            "R8011042", "SO_28530.pdf")
     assert "Make to Order" in v.text
     # the 16x1500 group holds both 16 mm lines and picked a 16x1500 E350 coil
@@ -90,8 +90,14 @@ def test_draft_saves_releases_and_prints(c):
     wid = re.findall(r'href="/wo/(\d+)/edit"', r.text)[0]
     ok(c.get(f"/wo/{wid}/edit"), "JW-012344", "HR PLATE 7.8X1250X2500XE250")
     ok(c.get(f"/wo/{wid}/card"), "JOB CARD", "JW-012344", "SO/MA/028531/26-27")
-    r = c.post(f"/wo/{wid}/release", follow_redirects=True)
-    ok(r, "Released")
+    # still Ready for production: cannot be released, and not in the work order list
+    ok(c.post(f"/wo/{wid}/release", follow_redirects=True), "Generate program first")
+    assert f'href="/wo/{wid}"' not in c.get("/wo").text
+    ok(c.get("/ready"), "Ready for production", "RFP-", "Prepare")
+    from tests.conftest import wo_form_data
+    r = c.post("/wo/save", data=wo_form_data(int(wid), action="generate"), follow_redirects=True)
+    ok(r, "is now work order WO-", "Planning")
+    ok(c.post(f"/wo/{wid}/release", follow_redirects=True), "Released")
 
 
 def test_bad_file(c):

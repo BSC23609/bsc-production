@@ -64,9 +64,25 @@ function woForm(data, boms) {
     card_code: data.card_code || "", card_name: data.card_name || "",
     bom_id: data.bom_id || "",
     outputs: (data.outputs || []).length ? data.outputs : [],
-    stageOn: Object.fromEntries((data.stages || []).map(s => [s.process_type_id, s.priority])),
+    stepMap: data.steps || {}, pt: data.pt || "", hasProgram: !!data.has_program, isChild: !!data.is_child,
+    p2: [], p2Dirty: false, pcsMode: "copy",
+    steps() { return this.stepMap[this.pt] || []; },
+    showP2() { return this.steps().length > 1 && !this.hasProgram && !this.isChild; },
+    fillP2() {
+      this.p2 = this.outputs.map((o, k) => ({from_line: k + 1, item_code: o.item_code || "", item_name: o.item_name || "",
+        grade: o.grade || "", thick: o.thick || "", width: o.width || "", length: o.length || "",
+        planned_pcs: this.pcsMode === "copy" ? (o.planned_pcs || "") : "", planned_qty: "",
+        out_whs: o.out_whs || "11", out_bin_abs: 0, out_bin_code: ""}));
+      this.loadBins("11");
+    },
+    addP2() { const o = this.outputs[0] || {}; this.p2Dirty = true;
+      this.p2.push({from_line: 1, item_code: o.item_code || "", item_name: o.item_name || "", grade: o.grade || "",
+        thick: o.thick || "", width: o.width || "", length: "", planned_pcs: "", planned_qty: "", out_whs: "11", out_bin_abs: 0}); },
     whsList: [], binLists: {},
     async init() {
+      this.$watch("pt", () => { if (this.showP2() && !this.p2Dirty) this.fillP2(); });
+      this.$watch("outputs", () => { if (this.showP2() && !this.p2Dirty) this.fillP2(); });
+      if (this.showP2()) this.fillP2();
       this.whsList = await warehouses();
       if (this.input) this.loadSrcBins();
       for (const o of this.outputs) this.loadBins(o.out_whs);

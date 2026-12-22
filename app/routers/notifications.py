@@ -12,7 +12,7 @@ from ..web import back, flash, render
 router = APIRouter(prefix="/notifications")
 
 TEMPLATE_BODY = ("New production order {{1}} has been pushed for {{2}}. Sizes: {{3}}. Total {{4}} tons. "
-                 "Please check the draft work orders and plan them on the line. - BSC Production")
+                 "Please prepare it in Ready for production and generate the program. - BSC Production")
 
 
 @router.get("")

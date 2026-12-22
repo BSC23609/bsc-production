@@ -209,7 +209,7 @@ def build_message(so: dict, drafts: list[dict], base_url: str, who: str) -> tupl
     demo = settings.mode != "live"
     tons = round(sum(o.planned_qty for d in drafts for o in d["wo"].outputs), 3)
     wo_nos = ", ".join(d["wo"].doc_no for d in drafts)
-    subject = f"{'[DEMO] ' if demo else ''}New production order: {so['so_ref']} - {so['bill_to']} - {tons:.3f} t"
+    subject = f"{'[DEMO] ' if demo else ''}Ready for production: {so['so_ref']} - {so['bill_to']} - {tons:.3f} t"
     rows = []
     for w, g in _wo_rows(drafts):
         coil = f"{w.input_batch} ({g['coil']['on_hand']:.3f} t)" if g.get("coil") else "<b style='color:#b91c1c'>No coil in stock</b>"
@@ -221,7 +221,7 @@ def build_message(so: dict, drafts: list[dict], base_url: str, who: str) -> tupl
                         f"<td style='text-align:right'>{o.planned_qty:.3f}</td></tr>")
     td = "padding:6px 8px;border:1px solid #d5dde8"
     body = f"""<div style="font-family:Arial,sans-serif;font-size:14px;color:#1e1d1d">
-<p>A sales order has been pushed to production by {html.escape(who)}.</p>
+<p>A sales order has been sent to production by {html.escape(who)}. It is waiting in <b>Ready for production</b>.</p>
 <table style="border-collapse:collapse;margin-bottom:12px">
 <tr><td style="{td}"><b>Sales order</b></td><td style="{td}">{html.escape(so['so_ref'])} ({html.escape(so.get('so_date') or '')})</td></tr>
 <tr><td style="{td}"><b>Customer</b></td><td style="{td}">{html.escape(so['bill_to'])}</td></tr>
@@ -231,12 +231,12 @@ def build_message(so: dict, drafts: list[dict], base_url: str, who: str) -> tupl
 <tr><td style="{td}"><b>Total</b></td><td style="{td}">{tons:.3f} t in {len(drafts)} work order(s)</td></tr>
 </table>
 <table style="border-collapse:collapse;font-size:13px">
-<tr style="background:#061a40;color:#fff"><th style="{td}">Work order</th><th style="{td}">Coil</th><th style="{td}">Item</th>
+<tr style="background:#061a40;color:#fff"><th style="{td}">Ready no.</th><th style="{td}">Coil</th><th style="{td}">Item</th>
 <th style="{td}">Size (mm)</th><th style="{td}">Pcs</th><th style="{td}">Tons</th></tr>
 {''.join(r.replace('<td>', f'<td style="{td}">').replace("<td style='text-align:right'>", f'<td style="{td};text-align:right">') for r in rows)}
 </table>
-<p>The work orders are drafts: check, save, release and print the job cards in
-<a href="{base_url}/wo">BSC Production</a>.</p>
+<p>Prepare them in <a href="{base_url}/ready">BSC Production, Ready for production</a>: check the coil, pick the
+process and press Generate program to make the work orders.</p>
 {'<p style="color:#b45309">Demo mode: sample data, nothing was posted to SAP.</p>' if demo else ''}
 </div>"""
     sizes = "; ".join(sorted({f"{o.thick:g}x{o.width:g}" + (f"x{o.length:g}" if o.length else "") + f" {int(o.planned_pcs or 0)}pcs"

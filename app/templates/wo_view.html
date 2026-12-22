@@ -9,6 +9,9 @@
   <span class="sp"></span>
   <div class="actions">
   <a class="btn sec" href="/wo/{{ wo.id }}/card" target="_blank">Print job card</a>
+  {% if wo.status == 'Ready' and can('plan') %}
+    <a class="btn" href="/wo/{{ wo.id }}/edit">Prepare</a>
+  {% endif %}
   {% if wo.status == 'Planning' and can('plan') %}
     <a class="btn sec" href="/wo/{{ wo.id }}/edit">Edit</a>
     {% if not waiting %}<form method="post" action="/wo/{{ wo.id }}/release" class="inline"><button class="btn">Release</button></form>{% endif %}
@@ -19,12 +22,14 @@
     {% if can('wip') %}<form method="post" action="/wip/new?wo={{ wo.id }}" class="inline"><button class="btn ok">+ Enter production (WIP)</button></form>{% endif %}
     {% if can('plan') %}<form method="post" action="/wo/{{ wo.id }}/close" class="inline" onsubmit="return confirm('Close this work order?')"><button class="btn sec">Close</button></form>{% endif %}
   {% endif %}
-  {% if wo.status in ('Planning', 'Released') and can('plan') %}
+  {% if wo.status in ('Ready', 'Planning', 'Released') and can('plan') %}
     <form method="post" action="/wo/{{ wo.id }}/cancel" class="inline" onsubmit="return confirm('Cancel this work order?')"><button class="btn danger">Cancel WO</button></form>
   {% endif %}
   </div>
 </div>
 
+{% if wo.status == 'Ready' %}<div class="flash warn">Ready for production: pushed by Sales ({{ wo.created_by }}). Production prepares it and presses Generate program to make it a work order.</div>{% endif %}
+{% if wo.rfp_no %}<div class="small muted" style="margin:-6px 0 10px">Came from {{ wo.rfp_no }} (Ready for production)</div>{% endif %}
 {% if waiting %}<div class="flash warn">Process {{ wo.stage_no }} ({{ wo.stage_name }}): waiting for process {{ wo.stage_no - 1 }}
   (<a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>). The input batch is filled in automatically when it is posted; then check and release this work order.</div>{% endif %}
 
