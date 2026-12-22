@@ -129,7 +129,8 @@ def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(
     if q:
         like = f"%{q}%"
         s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.input_batch.like(like), WorkOrder.coil_no.like(like),
-                        WorkOrder.card_name.like(like), WorkOrder.input_item_name.like(like)))
+                        WorkOrder.card_name.like(like), WorkOrder.input_item_name.like(like),
+                        WorkOrder.rfp_no.like(like), *([WorkOrder.so_num == int(q)] if q.strip().isdigit() else [])))
     return render(request, "wo_list.html", user, rows=db.execute(s).scalars().all(), status=st, type=ty, q=q)
 
 
@@ -187,7 +188,38 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
     data["pt"] = str(wo.process_type_id) if wo and wo.process_type_id else ""
     data["has_program"] = bool(wo and len(program.chain(db, wo)) > 1)
     data["is_child"] = bool(wo and (wo.stage_no or 1) > 1)
-    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, **m)
+    so_items = _so_items(db, wo)
+    so_pos = next((i + 1 for i, w in enumerate(so_items) if w.id == wo.id), 0) if so_items else 0
+    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, so_items=so_items,
+                  so_pos=so_pos, so_left=sum(1 for w in so_items if w.status == "Ready"), **m)
+
+
+def _so_items(db, wo) -> list:
+    """All items Sales pushed for this sales order (still Ready, or already made into work orders), in order."""
+    if not wo or not wo.so_num or (wo.status != "Ready" and not wo.rfp_no):
+        return []
+    return db.execute(select(WorkOrder).where(WorkOrder.so_num == wo.so_num, WorkOrder.status != "Cancelled",
+                                              or_(WorkOrder.status == "Ready", WorkOrder.rfp_no.isnot(None)),
+                                              or_(WorkOrder.stage_no.is_(None), WorkOrder.stage_no <= 1))
+                      .order_by(WorkOrder.id)).scalars().all()
+
+
+def _next_in_so(db, wo):
+    """After preparing one item of a sales order: the next one still waiting (after this one, else from the top).
+    It gets the same process type if it still has the default one, so a whole SO is quick to prepare."""
+    items = [w for w in _so_items(db, wo) if w.status == "Ready" and w.id != wo.id]
+    if not items:
+        return None
+    nxt = next((w for w in items if w.id > wo.id), items[0])
+    if wo.process_type_id and nxt.process_type_id != wo.process_type_id and nxt.process_type_id in (None, _default_pt(db)):
+        nxt.process_type_id = wo.process_type_id
+        db.commit()
+    return nxt
+
+
+def _default_pt(db):
+    pt = db.execute(select(ProcessType).where(ProcessType.name == "CTL")).scalars().first()
+    return pt.id if pt else None
 
 
 @router.post("/wo/save")
@@ -273,11 +305,20 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
         if made:
             msg += " Process 2: " + ", ".join(f"{w.doc_no} ({w.stage_name})" for w in made) + \
                    ". It takes its input automatically when process 1 is posted."
+        nxt = _next_in_so(db, wo) if rfp else None
+        if nxt:
+            flash(request, msg + f" Next item of SO {wo.so_num}: {nxt.doc_no}.")
+            return back(f"/wo/{nxt.id}/edit")
+        if rfp and wo.so_num:
+            flash(request, msg + f" All items of SO {wo.so_num} are now work orders. Check and release.")
+            return back(f"/wo?q={wo.so_num}")
         flash(request, msg + " Check and release.")
         return back(f"/wo/{wo.id}")
     db.commit()
     if wo.status == "Ready":
         flash(request, f"{wo.doc_no} saved. It stays in Ready for production until you press Generate program.")
+        if f.get("next") and (nxt := _next_in_so(db, wo)):
+            return back(f"/wo/{nxt.id}/edit")
     else:
         flash(request, f"Work order {wo.doc_no} saved (Planning). Release it when the plan is final.")
     return back(f"/wo/{wo.id}")
@@ -289,6 +330,14 @@ def go(code: str, user=Depends(current_user)):
     """Target of the WhatsApp button (https://<app>/go/w12 or /go/s28522)."""
     from ..notify import go_target
     return back(go_target(code))
+
+
+@router.get("/ready/so/{num}")
+def ready_so(num: int, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    """Prepare a whole sales order: opens its first waiting item; Generate program moves on to the next one."""
+    w = db.execute(select(WorkOrder).where(WorkOrder.so_num == num, WorkOrder.status == "Ready")
+                   .order_by(WorkOrder.id)).scalars().first()
+    return back(f"/wo/{w.id}/edit" if w else f"/wo?q={num}")
 
 
 @router.get("/ready")

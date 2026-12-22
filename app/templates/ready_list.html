@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="head"><div><h1>Ready for production</h1>
-  <div class="muted">Sales orders pushed by Sales. Prepare each one (coil, process, output) and press <b>Generate program</b> to make it a work order.</div></div>
+  <div class="muted">Sales orders pushed by Sales. Press <b>Prepare</b> on a sales order: its items open one after the other (coil, process, output), and <b>Generate program</b> on each makes it a work order and moves to the next.</div></div>
   <span class="sp"></span>
   <form class="actions"><input name="q" value="{{ q }}" placeholder="SO, customer, RFP no." style="width:230px"><button class="btn sec">Search</button></form></div>
 <div class="kpis">
@@ -13,17 +13,17 @@
 <div class="card socard">
   <div class="sohd"><div><span class="sono">{{ ('SO ' ~ g.so_num) if g.so_num else 'No sales order' }}</span>
     <div class="cust">{{ g.card_name }}</div></div><span class="sp"></span>
-    <div class="sotot"><b>{{ g.tons|qty }}</b> t · {{ g['items']|length }} item{{ '' if g['items']|length == 1 else 's' }}</div></div>
+    <div class="sotot"><b>{{ g.tons|qty }}</b> t · {{ g['items']|length }} item{{ '' if g['items']|length == 1 else 's' }}</div>
+    {% if can('plan') %}<a class="btn" style="margin-left:14px" href="{{ '/ready/so/%d' % g.so_num if g.so_num else '/wo/%d/edit' % g['items'][0].id }}">Prepare{{ ' SO' if g.so_num }}</a>{% endif %}</div>
   <table class="t">
-    <tr><th>RFP no.</th><th>Coil size</th><th>Output</th><th>Suggested coil</th><th class="n">Tons</th><th>Pushed</th><th></th></tr>
+    <tr><th>RFP no.</th><th>Coil size</th><th>Output</th><th>Suggested coil</th><th class="n">Tons</th><th>Pushed</th></tr>
     {% for w in g['items'] %}
-    <tr><td><b>{{ w.doc_no }}</b><div class="small muted">{{ w.process_type.name if w.process_type else '' }}</div></td>
+    <tr><td>{% if can('plan') %}<a href="/wo/{{ w.id }}/edit"><b>{{ w.doc_no }}</b></a>{% else %}<b>{{ w.doc_no }}</b>{% endif %}<div class="small muted">{{ w.process_type.name if w.process_type else '' }}</div></td>
       <td>{{ w.thick|n }} × {{ w.width|n }} {{ w.grade }}</td>
       <td class="small">{% for o in w.outputs %}{{ o.item_name or o.item_code }}{% if o.planned_pcs %} · {{ o.planned_pcs|int }} pcs{% endif %}<br>{% endfor %}</td>
       <td>{% if w.input_batch %}{{ w.input_batch }}<div class="small muted">{{ w.input_whs }} {{ w.input_bin_code }}</div>{% else %}<span class="bad-t">No coil picked</span>{% endif %}</td>
       <td class="n">{{ w.planned_qty|qty }}</td>
-      <td class="small">{{ w.created_at|dt }}<div class="muted">{{ w.created_by }}</div></td>
-      <td>{% if can('plan') %}<a class="btn sm" href="/wo/{{ w.id }}/edit">Prepare</a>{% endif %}</td></tr>
+      <td class="small">{{ w.created_at|dt }}<div class="muted">{{ w.created_by }}</div></td></tr>
     {% endfor %}
   </table>
 </div>

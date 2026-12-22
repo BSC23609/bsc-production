@@ -95,7 +95,8 @@ def test_prepare_with_process2_output_from_form(c):
           "p2[1][out_whs]": "11"}
     r = c.post("/wo/save", data=wo_form_data(wid, process_type_id=_pt("CTLSH"), action="generate", pcs_mode="manual",
                                              **p2), follow_redirects=True)
-    ok(r, "is now work order WO-", "process 1: CTL", "Shearing / Blanking", "Production program")
+    ok(r, "is now work order WO-", "process 1: CTL", "Shearing / Blanking")
+    ok(c.get(f"/wo/{wid}"), "Production program")
     s = SessionLocal()
     kid = s.query(WorkOrder).filter_by(root_wo_id=wid, stage_no=2).one()
     sizes = sorted((o.width, o.length, int(o.planned_pcs)) for o in kid.outputs)

@@ -154,3 +154,14 @@ pre.tpl{white-space:pre-wrap;background:#f7f9fc;border:1px solid #dfe6ee;border-
 .inline-prog{margin-top:10px;padding-top:10px;border-top:1px dashed #dfe6ee;align-items:center}
 .inline-prog select{width:auto;min-width:200px}
 .side .badge,nav .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#d97706;color:#fff;font-size:11px;font-weight:700;text-align:center;margin-left:4px}
+
+/* one sales order prepared item by item */
+.sostrip { padding: 10px 14px; }
+.sohead { margin-bottom: 8px; }
+.sochips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sochip { display: flex; flex-direction: column; padding: 5px 10px; border: 1px solid #d5dde8; border-radius: 8px;
+  text-decoration: none; color: #1e1d1d; background: #fff; font-size: 13px; line-height: 1.25; }
+.sochip small { color: #64748b; font-size: 11px; }
+.sochip.done { background: #ecfdf5; border-color: #a7f3d0; }
+.sochip.done small { color: #047857; }
+.sochip.cur { border: 2px solid #0a2b66; background: #eef3fb; }

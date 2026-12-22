@@ -260,7 +260,7 @@ def go_target(code: str) -> str:
     if code[:1] == "w" and code[1:].isdigit():
         return f"/wo/{code[1:]}"
     if code[:1] == "s" and code[1:].isdigit():
-        return f"/ready?so={code[1:]}"
+        return f"/ready/so/{code[1:]}"
     return "/ready"
 
 

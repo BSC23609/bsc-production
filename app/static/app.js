@@ -68,16 +68,33 @@ function woForm(data, boms) {
     p2: [], p2Dirty: false, pcsMode: "copy",
     steps() { return this.stepMap[this.pt] || []; },
     showP2() { return this.steps().length > 1 && !this.hasProgram && !this.isChild; },
+    /* process 2 makes a coil (Fold Back, Recoiling): output is the coil item of the same grade x thick x width */
+    p2Coil() { return /fold|recoil/i.test(this.steps()[1] || ""); },
+    async coilFor(row, o) {
+      const g = o.grade || this.input?.grade || "", t = o.thick || this.input?.thick, w = o.width || this.input?.width;
+      Object.assign(row, {grade: g, thick: t || "", width: w || "", length: "", planned_pcs: ""});
+      const it = t && w ? await getJSON("/api/coil-item?" + qs({thick: t, width: w, grade: g, prefer: this.input?.item_code || ""})) : {};
+      if (it && it.code) { row.item_code = it.code; row.item_name = it.name; }
+      else if (this.input && this.input.thick == t && this.input.width == w) {
+        row.item_code = this.input.item_code; row.item_name = this.input.item_name || ""; }
+      else { row.item_code = ""; row.item_name = "No coil item of this size in SAP - pick one"; }
+    },
     fillP2() {
-      this.p2 = this.outputs.map((o, k) => ({from_line: k + 1, item_code: o.item_code || "", item_name: o.item_name || "",
-        grade: o.grade || "", thick: o.thick || "", width: o.width || "", length: o.length || "",
-        planned_pcs: this.pcsMode === "copy" ? (o.planned_pcs || "") : "", planned_qty: "",
+      const coil = this.p2Coil();
+      this.p2 = this.outputs.map((o, k) => ({from_line: k + 1, item_code: coil ? "" : (o.item_code || ""),
+        item_name: coil ? "" : (o.item_name || ""), grade: o.grade || "", thick: o.thick || "", width: o.width || "",
+        length: coil ? "" : (o.length || ""),
+        planned_pcs: coil ? "" : (this.pcsMode === "copy" ? (o.planned_pcs || "") : ""),
+        planned_qty: coil ? (o.planned_qty || "") : "",
         out_whs: o.out_whs || "11", out_bin_abs: 0, out_bin_code: ""}));
+      if (coil) this.p2.forEach((r, k) => this.coilFor(r, this.outputs[k]));
       this.loadBins("11");
     },
     addP2() { const o = this.outputs[0] || {}; this.p2Dirty = true;
-      this.p2.push({from_line: 1, item_code: o.item_code || "", item_name: o.item_name || "", grade: o.grade || "",
-        thick: o.thick || "", width: o.width || "", length: "", planned_pcs: "", planned_qty: "", out_whs: "11", out_bin_abs: 0}); },
+      const r = {from_line: 1, item_code: o.item_code || "", item_name: o.item_name || "", grade: o.grade || "",
+        thick: o.thick || "", width: o.width || "", length: "", planned_pcs: "", planned_qty: "", out_whs: "11", out_bin_abs: 0};
+      this.p2.push(r);
+      if (this.p2Coil()) this.coilFor(this.p2[this.p2.length - 1], o); },
     whsList: [], binLists: {},
     async init() {
       this.$watch("pt", () => { if (this.showP2() && !this.p2Dirty) this.fillP2(); });

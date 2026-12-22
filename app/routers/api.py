@@ -34,6 +34,20 @@ def items(q: str = "", user=Depends(current_user)):
     return _safe(lambda: get_sap().items(q))
 
 
+@router.get("/coil-item")
+def coil_item(thick: float = 0, width: float = 0, grade: str = "", prefer: str = "", user=Depends(current_user)):
+    """The coil item of this thickness x width (and grade), e.g. for a Fold Back / Recoiling output.
+    prefer = the input coil's item code: used when it is the same size."""
+    def go():
+        rows = [r for r in get_sap().items("COIL", 500) if "COIL" in r["name"].upper() and not r.get("length")
+                and abs((r.get("thick") or 0) - thick) < 0.001 and abs((r.get("width") or 0) - width) < 0.5]
+        if not rows:
+            return {}
+        rows.sort(key=lambda r: (r["code"] != prefer, (r.get("grade") or "").upper() != (grade or "").upper(), r["code"]))
+        return rows[0]
+    return _safe(go)
+
+
 @router.get("/batches")
 def batches(q: str = "", whs: str = "", item: str = "", user=Depends(current_user)):
     return _safe(lambda: get_sap().batches(q, whs, item))

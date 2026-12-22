@@ -101,7 +101,7 @@ def test_link_for_several_items_and_login_return(c, net):
         r = anon.post("/login", data={"username": "admin", "password": "admin123"}, follow_redirects=False)
         assert r.headers["location"] == "/go/s28522"
         r = anon.get("/go/s28522", follow_redirects=False)
-        assert r.headers["location"] == "/ready?so=28522"
+        assert r.headers["location"] == "/ready/so/28522"
 
 
 def test_no_setup_never_blocks_push(c, monkeypatch):

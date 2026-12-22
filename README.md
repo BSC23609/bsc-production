@@ -48,6 +48,16 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## One Prepare per sales order; coil output for Fold Back (PRD-12)
+
+Ready for production shows one **Prepare SO** button per sales order. It opens the first waiting item; a strip at
+the top lists all items of the SO (done ones ticked with their WO number). **Generate program** makes the item a
+work order and opens the next item, which gets the same process type if it still had the default; **Save & next
+item** keeps the current one in Ready. After the last item the Work orders list opens filtered to the SO.
+When process 2 makes a coil (Fold Back, Recoiling) its output is filled with the coil item of the same grade,
+thickness and width (/api/coil-item, the input coil's item first) and the process-1 tons; no length or pieces.
+The WhatsApp button link /go/s<SO> opens Prepare SO.
+
 ## Production program (PRD-08)
 
 For a job with more than one process (CTL + Fold Back, CTL + Shearing / Blanking, Slitting + Fold Back,

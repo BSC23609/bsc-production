@@ -5,6 +5,17 @@
 <div class="head"><div><h1>{% if ready %}Prepare {{ wo.doc_no }}{% else %}{{ wo.doc_no if wo else 'New work order' }}{% endif %}
   {% if ready %}<span class="st s-amber">Ready for production</span>{% endif %}</h1>
   <div class="muted">{% if ready %}Pushed by Sales. Check the coil, pick the process and the output, then press Generate program: it becomes a work order.{% else %}Saved as Planning. Release locks the plan.{% endif %}</div></div></div>
+{% if so_items and so_items|length > 1 %}
+<div class="card sostrip">
+  <div class="sohead"><b>SO {{ wo.so_num }}</b> · {{ wo.card_name }} · item {{ so_pos }} of {{ so_items|length }}
+    · <span class="muted">{{ so_left }} still to prepare</span></div>
+  <div class="sochips">{% for w in so_items %}
+    <a class="sochip {{ 'cur' if w.id == wo.id }} {{ 'done' if w.status != 'Ready' }}" href="{{ '/wo/%d/edit' % w.id if w.status in ('Ready', 'Planning') else '/wo/%d' % w.id }}">
+      <span>{{ loop.index }}. {{ w.thick|round(2)|string|replace('.0', '') }} x {{ w.width|int }}</span>
+      <small>{% if w.status == 'Ready' %}{{ w.doc_no }}{% else %}✓ {{ w.doc_no }}{% endif %}</small></a>{% endfor %}
+  </div>
+</div>
+{% endif %}
 <form method="post" action="/wo/save" x-data='woForm({{ data|tojson }}, {{ bom_json|tojson }})' x-init="init()">
 {% if wo %}<input type="hidden" name="id" value="{{ wo.id }}">{% endif %}
 <input type="hidden" name="root_wo_id" value="{{ data.root_wo_id or (wo.root_wo_id if wo else '') or '' }}">
@@ -110,9 +121,10 @@
 
 <div class="card tbl-wrap p2card" x-show="showP2()">
   <h2 x-text="`Planned output — process 2: ${steps()[1] || ''}`"></h2>
-  <div class="small muted" style="margin-bottom:8px">Filled from process 1 (same thickness, width, grade and item). Change it for this process, e.g. the blank sizes for shearing / blanking. Each line says which process-1 line it is cut from.</div>
+  <div class="small muted" style="margin-bottom:8px" x-show="!p2Coil()">Filled from process 1 (same thickness, width, grade and item). Change it for this process, e.g. the blank sizes for shearing / blanking. Each line says which process-1 line it is cut from.</div>
+  <div class="small muted" style="margin-bottom:8px" x-show="p2Coil()">This process makes a coil: the output is the coil item of the same grade, thickness and width, with the process-1 tons. No length or pieces.</div>
   <div class="progform" style="margin-bottom:10px">
-    <label>Pieces<select name="pcs_mode" x-model="pcsMode" @change="if (!p2Dirty) fillP2()">
+    <label x-show="!p2Coil()">Pieces<select name="pcs_mode" x-model="pcsMode" @change="if (!p2Dirty) fillP2()">
       <option value="copy">Same as process 1 (and actual pieces when process 1 is posted)</option>
       <option value="manual">Enter manually</option></select></label>
     <button type="button" class="btn sec sm" @click="p2Dirty = false; fillP2()">Fill again from process 1</button>
@@ -127,7 +139,7 @@
     <td><input :name="`p2[${i}][width]`" x-model="row.width" inputmode="decimal" style="width:72px"></td>
     <td><input :name="`p2[${i}][length]`" x-model="row.length" inputmode="decimal" style="width:72px"></td>
     <td><input :name="`p2[${i}][planned_pcs]`" x-model="row.planned_pcs" inputmode="numeric" style="width:60px"></td>
-    <td class="n" x-text="fmt3(est(row))"></td>
+    <td class="n" x-text="row.length && row.planned_pcs ? fmt3(est(row)) : ''"></td>
     <td><input :name="`p2[${i}][planned_qty]`" x-model="row.planned_qty" inputmode="decimal" style="width:76px" :placeholder="fmt3(est(row))"></td>
     <td><input :name="`p2[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:50px"></td>
     <td><select :name="`p2[${i}][out_bin_abs]`" x-model="row.out_bin_abs" @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''" style="width:150px">
@@ -145,6 +157,7 @@
   {% if ready %}
     <button class="btn" name="action" value="generate">Generate program</button>
     <button class="btn sec" name="action" value="save">Save preparation</button>
+    {% if so_left and so_left > 1 %}<button class="btn sec" name="next" value="1">Save &amp; next item</button>{% endif %}
   {% else %}
     <button class="btn" name="action" value="generate" x-show="showP2()">Save &amp; generate program</button>
     <button class="btn" :class="showP2() ? 'sec' : ''" name="action" value="save">Save work order</button>
