@@ -19,7 +19,7 @@
   <div class="sohd"><div><span class="sono">{{ ('SO ' ~ g.so_num) if g.so_num else (('Stock order ' ~ g.stock_ref) if g.stock_ref else 'No sales order') }}</span>
     <div class="cust">{{ g.card_name }}</div></div><span class="sp"></span>
     <div class="sotot"><b>{{ g.tons|qty }}</b> t · {{ g['items']|length }} item{{ '' if g['items']|length == 1 else 's' }}</div>
-    {% if can('plan') %}<a class="btn" style="margin-left:14px" href="{{ '/ready/so/%d' % g.so_num if g.so_num else ('/ready/stock/' ~ g.stock_ref if g.stock_ref else '/wo/%d/edit' % g['items'][0].id) }}">Prepare{{ ' SO' if g.so_num }}{{ ' stock order' if g.stock_ref }}</a>{% endif %}</div>
+    {% if can('plan') %}<a class="btn" style="margin-left:14px" href="{{ '/ready/so/%d' % g.so_num if g.so_num else ('/ready/stock/' ~ g.stock_ref if g.stock_ref else '/wo/%d/edit' % g['items'][0].id) }}">Prepare for production</a>{% endif %}</div>
   <table class="t">
     <tr><th>RFP no.</th><th>Coil size</th><th>Output</th><th>Suggested coil</th><th class="n">Tons</th><th>Pushed</th></tr>
     {% for w in g['items'] %}

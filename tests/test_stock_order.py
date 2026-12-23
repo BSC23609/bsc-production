@@ -65,7 +65,7 @@ def test_new_stock_order_goes_to_ready_for_production(c):
         assert o2.item_code == "HRC000000000208" and int(o2.planned_pcs) == 17 and o2.planned_qty == 5
         assert wos[0].input_batch == "JW-012340"            # 5.8 x 1250 coil suggested
         ids = [w.id for w in wos]
-    r = ok(c.get("/ready"), f"Stock order {ref}", f'href="/ready/stock/{ref}"', "Prepare stock order")
+    r = ok(c.get("/ready"), f"Stock order {ref}", f'href="/ready/stock/{ref}"', "Prepare for production")
     r = c.get(f"/ready/stock/{ref}", follow_redirects=False)
     assert r.headers["location"] == f"/wo/{ids[0]}/edit"
     ok(c.get(f"/wo/{ids[0]}/edit"), f"Stock order {ref}", "item 1 of 2")
@@ -96,7 +96,7 @@ def test_ready_tabs_separate_sales_and_stock_orders(c):
                                      "ln[0][length]": "2500", "ln[0][tons]": "3"})
     r = ok(c.get("/ready"), "Sales orders <span class=\"cnt\">1</span>", "Stock orders <span class=\"cnt\">1</span>", "SO 28531")
     assert "Stock order STK-" not in r.text
-    r = ok(c.get("/ready?tab=stock"), "Stock order STK-", "Prepare stock order")
+    r = ok(c.get("/ready?tab=stock"), "Stock order STK-", "Prepare for production")
     assert "SO 28531" not in r.text
 
 

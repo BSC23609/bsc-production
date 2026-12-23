@@ -37,8 +37,8 @@ def test_one_prepare_per_so_and_next_item(c):
     c.post("/sales/push", data={"pick": ["28522:0", "28522:1", "28522:2"]})
     ids = _ready(28522)
     assert len(ids) == 3
-    r = ok(c.get("/ready"), 'href="/ready/so/28522"', "Prepare SO")
-    assert r.text.count("Prepare SO") == 1
+    r = ok(c.get("/ready"), 'href="/ready/so/28522"', "Prepare for production")
+    assert r.text.count("Prepare for production") == 1
     r = c.get("/ready/so/28522", follow_redirects=False)
     assert r.headers["location"] == f"/wo/{ids[0]}/edit"
     r = ok(c.get(f"/wo/{ids[0]}/edit"), "item 1 of 3", "3 still to prepare", "Save &amp; next item")
