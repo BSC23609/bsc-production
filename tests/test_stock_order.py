@@ -78,3 +78,10 @@ def test_new_stock_order_goes_to_ready_for_production(c):
 def test_stock_order_needs_a_size(c):
     r = c.post("/sales/stock/new", data={"ln[0][thick]": "5"}, follow_redirects=True)
     ok(r, "Enter at least one size")
+
+
+def test_grade_list_comes_from_sap(c):
+    g = MockSap().grades()
+    assert "E250" in g and "E350" in g and "S355" in g and "E450" in g and g == sorted(g)
+    r = ok(c.get("/sales/stock/new"), "<option>E250</option>", "<option>E550</option>", "<option>S355</option>",
+           f"all grades on HR and structural items in SAP ({len(g)})")

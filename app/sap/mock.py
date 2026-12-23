@@ -247,6 +247,12 @@ class MockSap:
                or q in r["item_code"].lower() or q in r["item_name"].lower() or q in r["mother_coil"].lower()]
         return copy.deepcopy(coil_order(res)[:limit])
 
+    def grades(self) -> list[str]:
+        """Demo: the grades on the sample items and batches, plus the usual IS 2062 / structural grades."""
+        g = {i[2] for i in ITEMS if i[2]} | {x["grade"] for x in self.stock if x.get("grade")}
+        g |= {"E250 A", "E250 BR", "E250 C", "E300", "E350 BR", "E410", "E450", "E550", "E600", "E650", "SA516 GR70"}
+        return sorted(x.upper() for x in g)
+
     def finished_stock(self, whs="", limit=5000):
         from ..config import settings
         rows = [x for x in self.stock if x["on_hand"] > 0 and (not whs or x["whs"] == whs)

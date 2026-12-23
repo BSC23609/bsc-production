@@ -107,6 +107,19 @@ class SqlReader:
         sql += " ORDER BY Q.Quantity ASC, T0.InDate ASC, T0.AbsEntry ASC"   # small to big, then FIFO
         return coil_order([_batch_row(r) for r in self._all(sql, tuple(params))])
 
+    def grades(self) -> list[str]:
+        """Every grade used on HR and structural items in SAP (item master and batches)."""
+        hr = ("(B.ItmsGrpNam LIKE %s OR B.ItmsGrpNam LIKE %s OR I.ItemName LIKE %s OR I.ItemName LIKE %s"
+              " OR I.ItemName LIKE %s)")
+        pats = ["%HR%", "%STRUC%", "HR %", "% HR %", "%HRC%"]
+        rows = self._all(f"""SELECT DISTINCT UPPER(LTRIM(RTRIM(X.G))) AS Grade FROM (
+                SELECT I.U_Grade AS G FROM OITM I JOIN OITB B ON B.ItmsGrpCod = I.ItmsGrpCod WHERE {hr}
+                UNION
+                SELECT T.U_Grade FROM OBTN T JOIN OITM I ON I.ItemCode = T.ItemCode
+                  JOIN OITB B ON B.ItmsGrpCod = I.ItmsGrpCod WHERE {hr}) X
+            WHERE ISNULL(X.G, '') <> '' ORDER BY 1""", tuple(pats + pats))
+        return [r["Grade"] for r in rows]
+
     def finished_stock(self, whs="", limit=5000):
         """Cut stock on hand (plates, sheets, blanks, flats): every batch that is not a coil, scrap or end cut."""
         sql = (f"SELECT TOP {int(limit)} {BATCH_COLS} {BATCH_FROM} WHERE Q.Quantity > 0"

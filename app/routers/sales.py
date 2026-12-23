@@ -239,7 +239,11 @@ def find_cut_item(sap, t: float, w: float, ln: float, grade: str) -> dict | None
 
 @router.get("/stock/new")
 def stock_order_new(request: Request, user=Depends(need("plan"))):
-    return render(request, "sales_stock_new.html", user)
+    try:
+        grades = get_sap().grades()
+    except Exception:
+        grades = []
+    return render(request, "sales_stock_new.html", user, grades=grades or ["E250", "E350", "E450", "E550"])
 
 
 @router.post("/stock/new")
