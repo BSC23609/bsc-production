@@ -124,3 +124,21 @@ def test_machines_coil_options_and_output_item(c):
         mname = so.machine.name if so.machine else ""
     assert mname == ("CTL 6-25 MM" if thick_so >= 6 else "CTL-2")
     r = ok(c.get(f"/wo/{stk.id}/edit"), "Other coils of this size", "Received")
+
+
+def test_edit_item_without_machine_suggests_one(c):
+    """Items made before machines existed have no machine: the form must open and suggest one."""
+    from app.db import SessionLocal
+    from app.models import Machine, WorkOrder
+    from tests.conftest import clean_production
+    clean_production()
+    c.post("/sales/push", data={"pick": ["28531:0"]})
+    with SessionLocal() as s:
+        w = s.query(WorkOrder).filter(WorkOrder.so_num == 28531).first()
+        w.machine_id = None
+        s.commit()
+        wid, thick = w.id, w.thick
+        want = s.query(Machine).filter_by(name="CTL 6-25 MM" if thick >= 6 else "CTL-2").one().id
+    r = ok(c.get(f"/wo/{wid}/edit"), "Machine")
+    assert f'<option value="{want}" selected' in r.text
+    ok(c.get("/wo/new"))

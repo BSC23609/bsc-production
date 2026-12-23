@@ -132,8 +132,8 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
     if wo and not wo.machine_id:   # suggest the line for step 1 of the process and this thickness
         from .masters import default_machine
         first = (wo.stage_name or (program.steps_of(wo.process_type)[0] if wo.process_type else "CTL"))
-        m = default_machine(db, first, wo.thick or 0)
-        sugg_machine = m.id if m else None
+        mach = default_machine(db, first, wo.thick or 0)
+        sugg_machine = mach.id if mach else None
     so_items = _so_items(db, wo)
     so_pos = next((i + 1 for i, w in enumerate(so_items) if w.id == wo.id), 0) if so_items else 0
     return render(request, "wo_form.html", user, wo=wo, data=data, so_items=so_items, sugg_machine=sugg_machine,
