@@ -86,3 +86,15 @@ def test_grade_list_comes_from_sap(c):
     assert "E250" in g and "E350" in g and "S355" in g and "E450" in g and g == sorted(g)
     r = ok(c.get("/sales/stock/new"), "<option>E250</option>", "<option>E550</option>", "<option>S355</option>",
            f"all grades on HR and structural items in SAP ({len(g)})")
+
+
+def test_ready_tabs_separate_sales_and_stock_orders(c):
+    from tests.conftest import clean_production
+    clean_production()
+    c.post("/sales/push", data={"pick": ["28531:0"]})
+    c.post("/sales/stock/new", data={"ln[0][grade]": "E250", "ln[0][thick]": "8", "ln[0][width]": "1250",
+                                     "ln[0][length]": "2500", "ln[0][tons]": "3"})
+    r = ok(c.get("/ready"), "Sales orders <span class=\"cnt\">1</span>", "Stock orders <span class=\"cnt\">1</span>", "SO 28531")
+    assert "Stock order STK-" not in r.text
+    r = ok(c.get("/ready?tab=stock"), "Stock order STK-", "Prepare stock order")
+    assert "SO 28531" not in r.text

@@ -1,12 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="head"><div><h1>Ready for production</h1>
-  <div class="muted">Sales orders and stock orders pushed by Sales. Press <b>Prepare</b> on a sales order: its items open one after the other (coil, process, output), and <b>Generate program</b> on each makes it a work order and moves to the next.</div></div>
+  <div class="muted">Orders pushed by Sales. Press <b>Prepare</b> on an order: its items open one after the other (coil, process, output), and <b>Generate program</b> on each makes it a work order and moves to the next.</div></div>
   <span class="sp"></span>
-  <form class="actions"><input name="q" value="{{ q }}" placeholder="SO, customer, RFP no." style="width:230px"><button class="btn sec">Search</button></form></div>
+  <form class="actions"><input type="hidden" name="tab" value="{{ tab }}">
+    <input name="q" value="{{ q }}" placeholder="{{ 'Stock order, RFP no.' if tab == 'stock' else 'SO, customer, RFP no.' }}" style="width:230px"><button class="btn sec">Search</button></form></div>
+<div class="rtabs">
+  <a href="/ready?tab=so" class="{{ 'on' if tab == 'so' }}">Sales orders <span class="cnt">{{ n_so }}</span></a>
+  <a href="/ready?tab=stock" class="{{ 'on' if tab == 'stock' }}">Stock orders <span class="cnt">{{ n_stock }}</span></a>
+</div>
 <div class="kpis">
-  <div class="kpi"><span>Waiting</span><b>{{ count }}</b></div>
-  <div class="kpi"><span>Sales orders</span><b>{{ groups|length }}</b></div>
+  <div class="kpi"><span>Waiting items</span><b>{{ count }}</b></div>
+  <div class="kpi"><span>{{ 'Stock orders' if tab == 'stock' else 'Sales orders' }}</span><b>{{ groups|length }}</b></div>
   <div class="kpi"><span>Tons</span><b>{{ tons|qty }}</b><small>t</small></div>
 </div>
 {% for g in groups %}
@@ -28,6 +33,6 @@
   </table>
 </div>
 {% else %}
-<div class="card"><p class="muted">Nothing waiting. Sales push orders from <b>Sales → Open SO</b> or <b>Upload sales order</b>.</p></div>
+<div class="card"><p class="muted">{% if tab == 'stock' %}No stock orders waiting. Sales send them from <b>Sales → Stock order → + New stock order</b>.{% else %}No sales orders waiting. Sales push them from <b>Sales → Open SO</b> or <b>Upload sales order</b>.{% endif %}</p></div>
 {% endfor %}
 {% endblock %}

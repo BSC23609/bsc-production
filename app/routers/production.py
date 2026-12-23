@@ -293,9 +293,16 @@ def ready_stock(ref: str, user=Depends(need("plan")), db: Session = Depends(get_
 
 
 @router.get("/ready")
-def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_user), db: Session = Depends(get_db)):
-    """Sales orders pushed by Sales, waiting for Production to prepare them (coil, process, program)."""
-    s = select(WorkOrder).where(WorkOrder.status == "Ready").order_by(WorkOrder.id)
+def ready_list(request: Request, q: str = "", so: int = 0, tab: str = "", user=Depends(current_user),
+               db: Session = Depends(get_db)):
+    """Sales orders and stock orders pushed by Sales, waiting for Production to prepare them (two tabs)."""
+    base = select(WorkOrder).where(WorkOrder.status == "Ready")
+    n_stock = len(db.execute(base.where(WorkOrder.stock_ref.isnot(None))).scalars().all())
+    n_so = len(db.execute(base).scalars().all()) - n_stock
+    if tab not in ("so", "stock"):
+        tab = "stock" if (n_stock and not n_so) else "so"
+    s = base.where(WorkOrder.stock_ref.isnot(None) if tab == "stock" else WorkOrder.stock_ref.is_(None)) \
+        .order_by(WorkOrder.id)
     if so:
         s = s.where(WorkOrder.so_num == so)
     if q:
@@ -311,7 +318,7 @@ def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_
         g["items"].append(w)
         g["tons"] = r3(g["tons"] + (w.planned_qty or 0))
     return render(request, "ready_list.html", user, groups=list(groups.values()), q=q, count=len(rows),
-                  tons=r3(sum(w.planned_qty or 0 for w in rows)))
+                  tons=r3(sum(w.planned_qty or 0 for w in rows)), tab=tab, n_so=n_so, n_stock=n_stock)
 
 
 # ====================================================================== work orders from a sales order PDF
