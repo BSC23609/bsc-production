@@ -55,12 +55,12 @@
     </div>
   </template>
   <div class="coilsug" x-show="coilOpts.length">
-    <div class="coilsug-h">Suggested coils of this size: oldest first (FIFO). Click one to use it.</div>
+    <div class="coilsug-h">Suggested coils of this size: oldest first (FIFO). Tick the coil to use.</div>
     <template x-for="(c, k) in coilOpts.slice(0, 8)" :key="c.batch">
       <div class="coilcard" :class="{on: input && input.batch === c.batch}" @click="pickCoilOpt(c.batch)">
+        <input type="checkbox" class="cchk" :checked="input && input.batch === c.batch" @click.prevent="pickCoilOpt(c.batch)" :aria-label="`Use coil ${c.batch}`">
         <div class="cq" x-text="fmt3(c.on_hand)"></div><div class="cu">t</div>
-        <div class="cb"><b x-text="c.batch"></b> <span class="fifo" x-show="k === 0">FIFO 1st</span>
-          <span class="selt" x-show="input && input.batch === c.batch">✓ Selected</span><br>
+        <div class="cb"><b x-text="c.batch"></b> <span class="fifo" x-show="k === 0">FIFO 1st</span><br>
           <span class="small muted" x-text="(c.in_date ? `Received ${c.in_date} (${ageDays(c.in_date)} d)` : 'Received date not known') + ` | ${c.grade} ${c.thick} x ${c.width} | coil ${c.coil_no || '-'}`"></span>
           <span class="small bad-t" x-show="needT() && c.on_hand < needT()" x-text="` | ${fmt3(needT() - c.on_hand)} t short of the order`"></span></div>
       </div>
