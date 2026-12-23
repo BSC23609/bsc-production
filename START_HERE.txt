@@ -1,4 +1,4 @@
-BSC Production app - build PRD-12 (complete package)
+BSC Production app - build PRD-22.1 (complete package)
 
 This folder is the whole app. Copy it to the SAP server as:  C:\BSC Apps\bsc-production
 

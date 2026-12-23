@@ -106,6 +106,11 @@ def load_settings(path: str | None = None) -> Settings:
     s.udf_customer = _get(cp, "udf", "customer", s.udf_customer, bool)
     s.udf_jobwork_flag = _get(cp, "udf", "jobwork_flag", s.udf_jobwork_flag, bool)
     s.appdb_url = _get(cp, "appdb", "url", s.appdb_url)
+    # password kept on its own line so symbols like # @ : / need no escaping in the url
+    _pw = _get(cp, "appdb", "password", "")
+    if _pw and ":PASSWORD@" in s.appdb_url:
+        from urllib.parse import quote_plus
+        s.appdb_url = s.appdb_url.replace(":PASSWORD@", ":" + quote_plus(_pw) + "@", 1)
     s.sql_server = _get(cp, "sap_sql", "server", s.sql_server)
     s.sql_port = _get(cp, "sap_sql", "port", s.sql_port, int)
     s.sql_database = _get(cp, "sap_sql", "database", s.sql_database)

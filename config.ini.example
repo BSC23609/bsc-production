@@ -23,12 +23,14 @@ attachments_dir = C:\BSC Apps\bsc-production\data\attachments
 [appdb]
 ; the app's own database (NOT the SAP company database). Demo: sqlite file.
 ; url = sqlite:///C:/BSC Apps/bsc-production/data/prodapp.db
-url = mssql+pymssql://prodapp_owner:PASSWORD@10.10.250.13:1433/BSC_PRODUCTION
+; leave the word PASSWORD in the url; put the real password on the next line
+url = mssql+pymssql://prodapp_owner:PASSWORD@127.0.0.1:1433/BSC_PRODUCTION
+password = PASSWORD
 
 [sap_sql]
 ; The app runs on the SAP server itself, so 127.0.0.1 works here too.
 ; READ-ONLY login on the SAP company database (see setup_database.sql). Never use sa here.
-server = 10.10.250.13
+server = 127.0.0.1
 port = 1433
 database = TestBSC_211226
 user = prodapp_reader
@@ -40,7 +42,7 @@ password = PASSWORD
 ;                  Use this until the SAP Service Layer and the PRODAPP SAP user are ready.
 ; enabled = yes -> postings go to SAP. Run "python -m app.check_sap" first.
 enabled = no
-url = https://10.10.250.13:50000/b1s/v1
+url = https://localhost:50000/b1s/v1
 company_db = TestBSC_211226
 user = PRODAPP
 password = PASSWORD
