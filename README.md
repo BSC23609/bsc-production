@@ -48,6 +48,14 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## New stock order (PRD-15)
+
+Sales > Stock order > + New stock order: sizes (grade, thick, width, length, pieces or tons) to cut for stock.
+Saved as STK-yyyy-nnnnn; each coil size becomes a Make to Stock item in Ready for production (coil suggested,
+SAP plate item found by size), grouped as "Stock order STK-..." with Prepare stock order (item by item, like an SO).
+The Stock order page lists open stock orders and their status; posted output joins the stock list from SAP.
+New column work_orders.stock_ref (schema PRD-15).
+
 ## BOM removed (PRD-14)
 
 The BOM menu, pages and the BOM choice on the work order form are gone. The boms / bom_outputs tables and

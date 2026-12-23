@@ -41,3 +41,40 @@ def test_pieces_from_weight_when_batch_has_none():
     rows = stock_sizes([{"item_name": "HR PLATE 10X1250X2500XE250", "item_code": "X", "batch": "B1", "whs": "11",
                          "on_hand": 2.469, "grade": "E250", "pcs": 0}], 7.9)
     assert rows[0]["thick"] == 10 and rows[0]["pcs"] == 10 and rows[0]["pcs_est"]
+
+
+def test_new_stock_order_goes_to_ready_for_production(c):
+    from app.db import SessionLocal
+    from app.models import WorkOrder
+    from tests.conftest import clean_production, wo_form_data
+    clean_production()
+    ok(c.get("/sales/stock/new"), "New stock order", "Send to production")
+    r = c.post("/sales/stock/new", data={"ln[0][grade]": "E250", "ln[0][thick]": "5.8", "ln[0][width]": "1250",
+                                         "ln[0][length]": "2500", "ln[0][pcs]": "40",
+                                         "ln[1][grade]": "E250", "ln[1][thick]": "12", "ln[1][width]": "1250",
+                                         "ln[1][length]": "2500", "ln[1][tons]": "5",
+                                         "ln[2][thick]": "", "remarks": "January sizes"}, follow_redirects=True)
+    ok(r, "Stock order STK-", "sent to production", "2 sizes", "Stock orders in production", "Ready for production")
+    with SessionLocal() as s:
+        wos = s.query(WorkOrder).filter(WorkOrder.stock_ref.isnot(None)).order_by(WorkOrder.id).all()
+        assert len(wos) == 2 and all(w.status == "Ready" and w.wo_type == "MTS" and w.card_name == "STOCK" for w in wos)
+        ref = wos[0].stock_ref
+        o1, o2 = wos[0].outputs[0], wos[1].outputs[0]
+        assert o1.item_code == "HRC000000000201" and int(o1.planned_pcs) == 40 and abs(o1.planned_qty - 5.728) < 0.01
+        assert o2.item_code == "HRC000000000208" and int(o2.planned_pcs) == 17 and o2.planned_qty == 5
+        assert wos[0].input_batch == "JW-012340"            # 5.8 x 1250 coil suggested
+        ids = [w.id for w in wos]
+    r = ok(c.get("/ready"), f"Stock order {ref}", f'href="/ready/stock/{ref}"', "Prepare stock order")
+    r = c.get(f"/ready/stock/{ref}", follow_redirects=False)
+    assert r.headers["location"] == f"/wo/{ids[0]}/edit"
+    ok(c.get(f"/wo/{ids[0]}/edit"), f"Stock order {ref}", "item 1 of 2")
+    r = c.post("/wo/save", data=wo_form_data(ids[0], action="generate"), follow_redirects=False)
+    assert r.headers["location"] == f"/wo/{ids[1]}/edit"
+    r = c.post("/wo/save", data=wo_form_data(ids[1], action="generate"), follow_redirects=False)
+    assert r.headers["location"] == f"/wo?q={ref}"
+    ok(c.get(f"/wo?q={ref}"), "WO-")
+
+
+def test_stock_order_needs_a_size(c):
+    r = c.post("/sales/stock/new", data={"ln[0][thick]": "5"}, follow_redirects=True)
+    ok(r, "Enter at least one size")

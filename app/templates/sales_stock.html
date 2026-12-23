@@ -3,9 +3,25 @@
 <div class="head"><div><h1>Stock order</h1>
   <div class="muted">Cut stock already made and on hand in SAP (plates, sheets, blanks), by size. Coils, scrap and end cuts are left out.</div></div>
   <span class="sp"></span>
+  {% if can('plan') %}<a class="btn" href="/sales/stock/new" style="margin-right:8px">+ New stock order</a>{% endif %}
   <a class="btn sec" href="/sales/stock?{{ request.query_params|string }}{{ '&' if request.query_params|string }}fmt=csv">Download (Excel)</a>
 </div>
 {% if err %}<div class="flash err">Could not read SAP: {{ err }}</div>{% endif %}
+
+{% if orders %}
+<div class="card">
+  <h2>Stock orders in production</h2>
+  <table class="t">
+    <tr><th>Stock order</th><th>Sizes</th><th class="n">Tons</th><th>Status</th><th>Ordered</th></tr>
+    {% for o in orders %}<tr><td><b>{{ o.ref }}</b></td>
+      <td class="small">{% for w in o['items'] %}{% for x in w.outputs %}{{ x.thick|n }} × {{ x.width|n }} × {{ x.length|n }}{% if x.grade %} {{ x.grade }}{% endif %} · {{ x.planned_pcs|int }} pcs<br>{% endfor %}{% endfor %}</td>
+      <td class="n">{{ o.tons|qty }}</td>
+      <td>{% for w in o['items'] %}<a href="/wo/{{ w.id }}"><span class="st {{ STATUS_CLASS.get(w.status, '') }}">{{ 'Ready for production' if w.status == 'Ready' else w.status }}</span> {{ w.doc_no }}</a><br>{% endfor %}</td>
+      <td class="small">{{ o.date|dt }}<div class="muted">{{ o.by }}</div></td></tr>{% endfor %}
+  </table>
+  <p class="small muted">When production posts them, the cut stock is added to the list below automatically.</p>
+</div>
+{% endif %}
 
 <form class="card stkfilter">
   <label>Thickness (mm)<select name="thick"><option value="">All</option>

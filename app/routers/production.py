@@ -74,7 +74,8 @@ def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(
         like = f"%{q}%"
         s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.input_batch.like(like), WorkOrder.coil_no.like(like),
                         WorkOrder.card_name.like(like), WorkOrder.input_item_name.like(like),
-                        WorkOrder.rfp_no.like(like), *([WorkOrder.so_num == int(q)] if q.strip().isdigit() else [])))
+                        WorkOrder.rfp_no.like(like), WorkOrder.stock_ref.like(like),
+                        *([WorkOrder.so_num == int(q)] if q.strip().isdigit() else [])))
     return render(request, "wo_list.html", user, rows=db.execute(s).scalars().all(), status=st, type=ty, q=q)
 
 
@@ -135,12 +136,17 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
 
 def _so_items(db, wo) -> list:
     """All items Sales pushed for this sales order (still Ready, or already made into work orders), in order."""
-    if not wo or not wo.so_num or (wo.status != "Ready" and not wo.rfp_no):
+    if not wo or not (wo.so_num or wo.stock_ref) or (wo.status != "Ready" and not wo.rfp_no):
         return []
-    return db.execute(select(WorkOrder).where(WorkOrder.so_num == wo.so_num, WorkOrder.status != "Cancelled",
+    key = WorkOrder.so_num == wo.so_num if wo.so_num else WorkOrder.stock_ref == wo.stock_ref
+    return db.execute(select(WorkOrder).where(key, WorkOrder.status != "Cancelled",
                                               or_(WorkOrder.status == "Ready", WorkOrder.rfp_no.isnot(None)),
                                               or_(WorkOrder.stage_no.is_(None), WorkOrder.stage_no <= 1))
                       .order_by(WorkOrder.id)).scalars().all()
+
+
+def order_label(wo) -> str:
+    return f"SO {wo.so_num}" if wo.so_num else f"stock order {wo.stock_ref}"
 
 
 def _next_in_so(db, wo):
@@ -245,11 +251,11 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
                    ". It takes its input automatically when process 1 is posted."
         nxt = _next_in_so(db, wo) if rfp else None
         if nxt:
-            flash(request, msg + f" Next item of SO {wo.so_num}: {nxt.doc_no}.")
+            flash(request, msg + f" Next item of {order_label(wo)}: {nxt.doc_no}.")
             return back(f"/wo/{nxt.id}/edit")
-        if rfp and wo.so_num:
-            flash(request, msg + f" All items of SO {wo.so_num} are now work orders. Check and release.")
-            return back(f"/wo?q={wo.so_num}")
+        if rfp and (wo.so_num or wo.stock_ref):
+            flash(request, msg + f" All items of {order_label(wo)} are now work orders. Check and release.")
+            return back(f"/wo?q={wo.so_num or wo.stock_ref}")
         flash(request, msg + " Check and release.")
         return back(f"/wo/{wo.id}")
     db.commit()
@@ -278,6 +284,14 @@ def ready_so(num: int, user=Depends(need("plan")), db: Session = Depends(get_db)
     return back(f"/wo/{w.id}/edit" if w else f"/wo?q={num}")
 
 
+@router.get("/ready/stock/{ref}")
+def ready_stock(ref: str, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    """Prepare a whole stock order, item by item (same as a sales order)."""
+    w = db.execute(select(WorkOrder).where(WorkOrder.stock_ref == ref, WorkOrder.status == "Ready")
+                   .order_by(WorkOrder.id)).scalars().first()
+    return back(f"/wo/{w.id}/edit" if w else f"/wo?q={ref}")
+
+
 @router.get("/ready")
 def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_user), db: Session = Depends(get_db)):
     """Sales orders pushed by Sales, waiting for Production to prepare them (coil, process, program)."""
@@ -287,12 +301,13 @@ def ready_list(request: Request, q: str = "", so: int = 0, user=Depends(current_
     if q:
         like = f"%{q}%"
         s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.card_name.like(like), WorkOrder.remarks.like(like),
-                        WorkOrder.input_batch.like(like)))
+                        WorkOrder.input_batch.like(like), WorkOrder.stock_ref.like(like)))
     rows = db.execute(s).scalars().all()
     groups: dict = {}
     for w in rows:
-        g = groups.setdefault(w.so_num or 0, {"so_num": w.so_num, "card_name": w.card_name, "items": [], "tons": 0.0,
-                                              "first": w.created_at})
+        g = groups.setdefault(w.so_num or w.stock_ref or 0, {"so_num": w.so_num, "stock_ref": w.stock_ref,
+                                                              "card_name": w.card_name, "items": [], "tons": 0.0,
+                                                              "first": w.created_at})
         g["items"].append(w)
         g["tons"] = r3(g["tons"] + (w.planned_qty or 0))
     return render(request, "ready_list.html", user, groups=list(groups.values()), q=q, count=len(rows),

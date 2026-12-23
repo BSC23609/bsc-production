@@ -168,7 +168,7 @@ def stock_sizes(rows: list[dict], density: float) -> list[dict]:
 
 @router.get("/stock")
 def stock_order(request: Request, thick: str = "", width: str = "", grade: str = "", whs: str = "", q: str = "",
-                fmt: str = "", user=Depends(current_user)):
+                fmt: str = "", user=Depends(current_user), db: Session = Depends(get_db)):
     from ..config import settings
     err, whss, rows = "", [], []
     try:
@@ -214,4 +214,99 @@ def stock_order(request: Request, thick: str = "", width: str = "", grade: str =
                         headers={"Content-Disposition": f"attachment; filename=stock_order_{date.today()}.csv"})
     return render(request, "sales_stock.html", user, sizes=sizes, whss=whss, err=err, f=dict(
         thick=thick, width=width, grade=grade, whs=whs, q=q), all_thick=all_thick, all_width=all_width,
-        all_grade=all_grade, tot_t=tot_t, tot_p=tot_p)
+        all_grade=all_grade, tot_t=tot_t, tot_p=tot_p, orders=open_stock_orders(db))
+
+
+# ---------------------------------------------------------------- new stock order (make to stock)
+def find_cut_item(sap, t: float, w: float, ln: float, grade: str) -> dict | None:
+    """The SAP plate / sheet item of this size (grade first), from the item fields or the item name."""
+    try:
+        rows = sap.items("", 5000)
+    except Exception:
+        return None
+    hits = []
+    for r in rows:
+        if "COIL" in (r.get("name") or "").upper():
+            continue
+        rt, rw, rl = _dims({"thick": r.get("thick"), "width": r.get("width"), "length": r.get("length"),
+                            "item_name": r.get("name")})
+        if abs(rt - t) < 0.01 and abs(rw - w) < 0.5 and abs(rl - ln) < 0.5:
+            hits.append(r)
+    hits.sort(key=lambda r: ((r.get("grade") or "").upper() != (grade or "").upper()
+                             and (grade or "").upper() not in (r.get("name") or "").upper(), r["code"]))
+    return hits[0] if hits else None
+
+
+@router.get("/stock/new")
+def stock_order_new(request: Request, user=Depends(need("plan"))):
+    return render(request, "sales_stock_new.html", user)
+
+
+@router.post("/stock/new")
+async def stock_order_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    from ..calc import line_weight, r3
+    from ..config import settings
+    from ..db import next_no
+    from ..web import back, form_rows
+    f = await request.form()
+    rows = []
+    for r in form_rows(f, "ln"):
+        def num(k):
+            try:
+                return float(r.get(k) or 0)
+            except ValueError:
+                return 0.0
+        t, w, ln, pcs, tons = num("thick"), num("width"), num("length"), int(num("pcs")), num("tons")
+        if not (t and w and ln and (pcs or tons)):
+            continue
+        if not tons:
+            tons = line_weight(t, w, ln, pcs, settings.density)
+        if not pcs:
+            pcs = round(tons * 1e9 / (t * w * ln * settings.density))
+        rows.append({"grade": (r.get("grade") or "").strip().upper(), "thick": t, "width": w, "length": ln,
+                     "pcs": pcs, "tons": r3(tons)})
+    if not rows:
+        flash(request, "Enter at least one size: thickness, width, length and pieces (or tons).", "err")
+        return back("/sales/stock/new")
+    sap = get_sap()
+    ref = next_no(db, "STK")
+    so = {"so_ref": f"Stock order {ref}", "so_num": 0, "so_date": str(date.today()), "po_no": "",
+          "executive": user.name or user.username, "bill_to": "STOCK", "ship_to": "", "bill_gstin": "",
+          "ship_gstin": "", "payment_terms": "", "from_sap": True, "lines": []}
+    for i, r in enumerate(rows, start=1):
+        item = find_cut_item(sap, r["thick"], r["width"], r["length"], r["grade"])
+        desc = f"{r['thick']:g}X{r['width']:g}X{r['length']:g} {r['grade']}".strip()
+        so["lines"].append({"sno": i, "description": (item or {}).get("name") or desc, "raw": desc, "cuttable": True,
+                            "product": "PLATE", "grade": r["grade"], "thick": r["thick"], "width": r["width"],
+                            "length": r["length"], "pcs": r["pcs"], "qty": r["tons"], "rate": 0.0, "charges": 0.0,
+                            "amount": 0.0, "material_no": "",
+                            "item": {"code": item["code"], "name": item["name"]} if item else None, "sap_line": None})
+    res = make_drafts(db, sap, so, user, "stock order")
+    note = (f.get("remarks") or "").strip()
+    for d in res["drafts"]:
+        wo = d["wo"]
+        wo.wo_type, wo.stock_ref, wo.card_name = "MTS", ref, "STOCK"
+        wo.remarks = (f"Stock order {ref}" + (f" · {note}" if note else "") + " · " +
+                      wo.remarks.split(" · ")[-1])[:500]
+    db.commit()
+    n = len(res["drafts"])
+    tons = r3(sum(r["tons"] for r in rows))
+    flash(request, f"Stock order {ref} sent to production: {len(rows)} size{'' if len(rows) == 1 else 's'}, "
+                   f"{tons:.3f} t, {n} item{'' if n == 1 else 's'} in Ready for production.")
+    return back("/sales/stock")
+
+
+def open_stock_orders(db: Session) -> list[dict]:
+    """Stock orders not yet made into stock: what was ordered and where it is now."""
+    wos = db.execute(select(WorkOrder).where(WorkOrder.stock_ref.isnot(None),
+                                             WorkOrder.status.in_(("Ready", "Planning", "Released", "In Production")))
+                     .order_by(WorkOrder.id.desc())).scalars().all()
+    out: dict[str, dict] = {}
+    for w in wos:
+        g = out.setdefault(w.stock_ref, {"ref": w.stock_ref, "items": [], "tons": 0.0, "date": w.created_at,
+                                         "by": w.created_by})
+        g["items"].append(w)
+        g["tons"] = round(g["tons"] + (w.planned_qty or 0), 3)
+    for g in out.values():
+        g["items"].sort(key=lambda w: w.id)
+    return list(out.values())[:20]
