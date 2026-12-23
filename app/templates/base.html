@@ -37,7 +37,6 @@
   {% set rc = ready_count() %}<a href="/ready" class="{{ 'on' if p.startswith('/ready') }}">Ready for production{% if rc %} <span class="badge">{{ rc }}</span>{% endif %}</a>
   <a href="/wo" class="{{ 'on' if (p.startswith('/wo') and not p.startswith('/wo/from-so')) or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
   <a href="/wip" class="{{ 'on' if p.startswith('/wip') }}">WIP / completion</a>
-  <a href="/quality" class="{{ 'on' if p.startswith('/quality') }}">Quality inspection</a>
   <a href="/adjust" class="{{ 'on' if p.startswith('/adjust') }}">Weight adjustment</a>
   <a href="/postings" class="{{ 'on' if p.startswith('/postings') }}">SAP posting log</a>
   <div class="grp">Reports</div>

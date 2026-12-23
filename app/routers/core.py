@@ -137,8 +137,7 @@ def dashboard(request: Request, user=Depends(current_user), db: Session = Depend
                           .order_by(SapPosting.id.desc()).limit(10)).scalars().all()
     active = db.execute(select(WorkOrder).where(WorkOrder.status.in_(["Released", "In Production"]))
                         .order_by(WorkOrder.priority, WorkOrder.id.desc()).limit(15)).scalars().all()
-    qc_pending = db.execute(select(func.count()).select_from(Wip).where(
-        Wip.status == "Posted", ~Wip.id.in_(select(Quality.wip_id).where(Quality.status == "Posted")))).scalar()
+    qc_pending = db.execute(select(func.count()).select_from(Wip).where(Wip.status == "Draft")).scalar()  # Execute
     recent = db.execute(select(Wip).order_by(Wip.id.desc()).limit(8)).scalars().all()
     return render(request, "dashboard.html", user, wo_counts=wo_counts, wips_today=len(wips_today),
                   tons_today=tons_today, problems=problems, active=active, qc_pending=qc_pending, recent=recent)

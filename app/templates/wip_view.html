@@ -9,7 +9,6 @@
     <a class="btn sec" href="/wip/{{ wip.id }}/slip" target="_blank">Print slip</a>
     {% if wip.status == 'Uncertain' %}<form method="post" action="/wip/{{ wip.id }}/retry" class="inline"><button class="btn">Retry (checks SAP first)</button></form>{% endif %}
     {% if wip.status == 'Posted' and not wip.batch_fields_ok %}<form method="post" action="/wip/{{ wip.id }}/batch-fields" class="inline"><button class="btn sec">Re-send batch fields</button></form>{% endif %}
-    {% if wip.status == 'Posted' and can('quality') %}<form method="post" action="/quality/new?wip={{ wip.id }}" class="inline"><button class="btn sec">Quality inspection</button></form>{% endif %}
     {% if wip.status == 'Posted' and can('wip_cancel') %}<form method="post" action="/wip/{{ wip.id }}/cancel" class="inline"
       onsubmit="return confirm('Reverse this WIP in SAP? The input will be received back and every output batch issued out at the same price.')"><button class="btn danger">Cancel (reverse in SAP)</button></form>{% endif %}
   </div>
@@ -39,9 +38,6 @@
     <dt>Setting</dt><dd>{{ wip.setting_start }} - {{ wip.setting_end }}</dd><dt>Process</dt><dd>{{ wip.process_start }} - {{ wip.process_end }}</dd>
     <dt>Breakdown</dt><dd>{{ wip.breakdown_start }} - {{ wip.breakdown_end }} {{ wip.stop_reason.name if wip.stop_reason }}</dd>
     <dt>Remarks</dt><dd>{{ wip.remarks or '-' }}</dd></dl>
-</div>
-<div class="card"><h2>Quality</h2>
-  {% for q in qcs %}<div><a href="/quality/{{ q.id }}">{{ q.doc_no }}</a> <span class="st {{ STATUS_CLASS.get(q.status,'s-grey') }}">{{ q.status }}</span></div>{% else %}<p class="muted">Not inspected yet.</p>{% endfor %}
 </div>
 </div>
 {{ attachments('WIP', wip.id, files) }}

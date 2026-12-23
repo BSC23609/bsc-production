@@ -885,6 +885,10 @@ def wip_action(wid: int, action: str, request: Request, user=Depends(current_use
 # ====================================================================== quality
 @router.get("/quality")
 def quality_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
+    return back("/wip")   # Quality inspection removed from the app (PRD-22); old documents stay viewable by number
+
+
+def _quality_list_unused(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
     done = select(Quality.wip_id).where(Quality.status == "Posted")
     pending = db.execute(select(Wip).where(Wip.status == "Posted", ~Wip.id.in_(done)).order_by(Wip.id.desc())
                          .limit(200)).scalars().all()
@@ -894,6 +898,8 @@ def quality_list(request: Request, user=Depends(current_user), db: Session = Dep
 
 @router.post("/quality/new")
 def quality_new(request: Request, wip: int, user=Depends(need("quality")), db: Session = Depends(get_db)):
+    flash(request, "Quality inspection is not used in this app.", "err")
+    return back(f"/wip/{wip}")
     w = db.get(Wip, wip) or _404()
     existing = db.execute(select(Quality).where(Quality.wip_id == wip, Quality.status != "Posted")).scalar_one_or_none()
     if existing:

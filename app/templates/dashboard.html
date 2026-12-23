@@ -8,7 +8,7 @@
   <div class="kpi"><div class="v">{{ (wo_counts.get('Released', 0) + wo_counts.get('In Production', 0)) }}</div><div class="l">Work orders open</div></div>
   <div class="kpi"><div class="v">{{ wips_today }}</div><div class="l">WIP posted today</div></div>
   <div class="kpi"><div class="v">{{ tons_today|qty }}</div><div class="l">Good output today (t)</div></div>
-  <div class="kpi"><div class="v">{{ qc_pending }}</div><div class="l">WIP waiting for quality</div></div>
+  <a class="kpi" href="/wip?status=Draft" style="text-decoration:none;color:inherit"><div class="v">{{ qc_pending }}</div><div class="l">Programs waiting to execute</div></a>
 </div>
 <div style="height:16px"></div>
 {% if problems %}

@@ -100,19 +100,11 @@ def test_full_flow(c):
     ok(r, "posted to SAP", "Goods Issue", "JW-012301-A", "JW-012301-B", "62,950.00")
     ok(c.get(f"/wo/{wid}"), "In Production", "Next stage: JW-012301-A")
     ok(c.get("/wip"), "Posted")
-    # quality
-    ok(c.get("/quality"), "Inspect")
-    r = c.post(f"/quality/new?wip={wip_id}", follow_redirects=True)
-    ok(r, "Produced pcs")
-    qid = int(re.search(r'action="/quality/(\d+)/save"', r.text).group(1))
-    line_id = re.search(r'name="ln\[0\]\[id\]" value="(\d+)"', r.text).group(1)
-    r = c.post(f"/quality/{qid}/save", data={"ln[0][id]": line_id, "ln[0][actual_pcs]": "24",
-                                            "ln[0][defective_pcs]": "1", "action": "post"}, follow_redirects=True)
-    ok(r, "posted to SAP", "JW-012301-A1")
+    # quality inspection removed (PRD-22)
+    r = c.get("/wip"); assert "Quality inspection" not in r.text
+    assert c.get("/quality", follow_redirects=False).headers["location"].endswith("/wip")
     # next stage form prefilled from the SFG batch
     ok(c.get("/wo/new?from_batch=JW-012301-A&item=HRC000000000029&whs=11&root=%d" % wid), "JW-012301-A")
-    # cancel is refused after QC moved part of the batch out
-    ok(c.post(f"/wip/{wip_id}/cancel", follow_redirects=True), "cannot be reversed")
     ok(c.get("/postings"), "Posted")
     ok(c.get("/dashboard") if False else c.get("/"), "Latest WIP entries")
 
