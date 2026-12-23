@@ -150,4 +150,4 @@ def test_posting_off_keeps_draft(c, monkeypatch):
     r = c.post(f"/floor/wip/{fid}/save", data={"pcs0": "3", "action": "post"}, follow_redirects=True)
     ok(r, "switched off")
     assert len(get_sap().docs) == n_before
-    ok(c.get(f"/wip/{fid}"), "Draft")
+    ok(c.get(f"/wip/{fid}"), "Execute")

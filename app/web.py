@@ -13,7 +13,7 @@ from .security import ROLES, can
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
-BUILD = "PRD-20.2"
+BUILD = "PRD-21"
 
 STATUS_CLASS = {
     "Ready": "s-amber", "Planning": "s-grey", "Released": "s-blue", "In Production": "s-amber", "Closed": "s-green",
@@ -57,7 +57,8 @@ def fmt_n(v):
     return f"{f:.3f}".rstrip("0").rstrip(".")
 
 
-templates.env.filters.update(qty=fmt_qty, amt=fmt_amt, dt=fmt_dt, n=fmt_n)
+templates.env.filters.update(qty=fmt_qty, amt=fmt_amt, dt=fmt_dt, n=fmt_n,
+                             wst=lambda s: "Execute" if s == "Draft" else s)   # WIP waiting on the machine
 def ready_count() -> int:
     """Items waiting in Ready for production (menu badge)."""
     try:

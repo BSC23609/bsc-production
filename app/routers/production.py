@@ -257,14 +257,8 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
             msg += " Process 2: " + ", ".join(f"{w.doc_no} ({w.stage_name})" for w in made) + \
                    ". It takes its input automatically when process 1 is posted."
         nxt = _next_in_so(db, wo) if rfp else None
-        if nxt:
-            flash(request, msg + f" Next item of {order_label(wo)}: {nxt.doc_no}.")
-            return back(f"/wo/{nxt.id}/edit")
-        if rfp and (wo.so_num or wo.stock_ref):
-            flash(request, msg + f" All items of {order_label(wo)} are now work orders. Check and release.")
-            return back(f"/wo?q={wo.so_num or wo.stock_ref}")
-        flash(request, msg + " Check and release.")
-        return back(f"/wo/{wo.id}")
+        flash(request, msg + " Fill the cutting program and press Save & print: it then goes to WIP / completion.")
+        return back(f"/wo/{wo.id}/sheet" + (f"?next={nxt.id}" if nxt else ""))
     db.commit()
     if wo.status == "Ready":
         flash(request, f"{wo.doc_no} saved. It stays in Ready for production until you press Generate program.")
@@ -525,6 +519,125 @@ def wo_view(wid: int, request: Request, user=Depends(current_user), db: Session 
 
 def _404():
     raise HTTPException(404, "Not found")
+
+
+# ====================================================================== cutting program (after Generate program)
+OP_TYPES = ["Cut to Length", "Sheet to Sheet", "Slitting", "Fold Back", "Recoiling", "NCTL"]
+COLOURS = ["NOCOLOR (BSC)", "DARK BLUE", "RED", "GREEN", "YELLOW", "WHITE", "BLACK"]
+
+
+def _first_step(wo) -> str:
+    from .. import program
+    return wo.stage_name or (program.steps_of(wo.process_type)[0] if wo.process_type else "CTL")
+
+
+def default_op_type(step: str) -> str:
+    s = (step or "").upper()
+    if "SHEAR" in s or "BLANK" in s:
+        return "Sheet to Sheet"
+    if "NCTL" in s:
+        return "NCTL"
+    if "SLIT" in s:
+        return "Slitting"
+    if "FOLD" in s:
+        return "Fold Back"
+    if "RECOIL" in s:
+        return "Recoiling"
+    return "Cut to Length"
+
+
+def _sheet_defaults(db, wo):
+    """Fill the empty sheet fields the first time: operation from the process, location, colour, vendor."""
+    if not wo.op_type:
+        wo.op_type = default_op_type(_first_step(wo))
+    if not wo.location:
+        wo.location = (wo.card_name or "")[:60] if wo.wo_type == "JOB" and wo.card_name else "MDS-OWN"
+    if not wo.colour:
+        wo.colour = "NOCOLOR (BSC)"
+    if wo.wo_type == "JOB" and not wo.vendor_code:
+        wo.vendor_code, wo.vendor_name = wo.card_code, wo.card_name
+    if not wo.machine_id:
+        from .masters import default_machine
+        m = default_machine(db, _first_step(wo), wo.thick or 0)
+        wo.machine_id = m.id if m else None
+
+
+def _open_wip(db, wo):
+    from ..models import Wip
+    return db.execute(select(Wip).where(Wip.wo_id == wo.id, Wip.status.in_(("Draft", "Failed")))
+                      .order_by(Wip.id.desc())).scalars().first()
+
+
+@router.get("/wo/{wid}/sheet")
+def program_sheet(request: Request, wid: int, next: int = 0, user=Depends(need("plan")),
+                  db: Session = Depends(get_db)):
+    wo = db.get(WorkOrder, wid) or _404()
+    if wo.status == "Ready":
+        flash(request, "Press Generate program first.", "err")
+        return back(f"/wo/{wid}/edit")
+    _sheet_defaults(db, wo)
+    db.commit()
+    on_hand = None
+    try:
+        b = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs) if wo.input_batch else None
+        on_hand = b["on_hand"] if b else None
+    except Exception:
+        pass
+    nxt = db.get(WorkOrder, next) if next else None
+    return render(request, "program_sheet.html", user, wo=wo, on_hand=on_hand, nxt=nxt, op_types=OP_TYPES,
+                  colours=COLOURS, wip=_open_wip(db, wo), **_masters(db))
+
+
+@router.post("/wo/{wid}/sheet")
+async def program_sheet_save(request: Request, wid: int, user=Depends(need("plan")), db: Session = Depends(get_db)):
+    from datetime import datetime
+    wo = db.get(WorkOrder, wid) or _404()
+    f = await request.form()
+    nxt = fint(f.get("next"))
+    q = f"?next={nxt}" if nxt else ""
+    wo.machine_id = fint(f.get("machine_id")) or None
+    wo.operator_id = fint(f.get("operator_id")) or None
+    wo.op_type = (f.get("op_type") or "")[:40]
+    wo.location = (f.get("location") or "")[:60]
+    wo.vendor_code, wo.vendor_name = (f.get("vendor_code") or "")[:30], (f.get("vendor_name") or "")[:120]
+    wo.painting, wo.printing = f.get("painting") == "Y", f.get("printing") == "Y"
+    wo.colour = (f.get("colour") or "")[:40]
+    wo.prog_remarks = (f.get("prog_remarks") or "")[:250]
+    if f.get("action") != "print":
+        db.commit()
+        flash(request, "Cutting program saved.")
+        return back(f"/wo/{wid}/sheet{q}")
+    if not wo.prog_no:
+        wo.prog_no = "BSCQMS-PRD-" + next_no(db, "CTP")
+    wo.prog_at, wo.prog_by = datetime.now(), user.name or user.username
+    try:   # printed = handed to the machine: release it and open the WIP entry (status Execute)
+        if wo.status == "Planning":
+            services.release_wo(db, get_sap(), wo, user.username)
+        if wo.status in ("Released", "In Production") and not _open_wip(db, wo):
+            wip = services.new_wip_for(db, wo, user.username)
+            services.set_wip_outputs(wip, services.default_wip_rows(wo))
+    except BizError as e:
+        db.rollback()
+        flash(request, f"Not printed: {e}", "err")
+        return back(f"/wo/{wid}/sheet{q}")
+    db.commit()
+    return back(f"/wo/{wid}/sheet/print?auto=1" + (f"&next={nxt}" if nxt else ""))
+
+
+@router.get("/wo/{wid}/sheet/print")
+def program_print(request: Request, wid: int, auto: int = 0, next: int = 0, user=Depends(current_user),
+                  db: Session = Depends(get_db)):
+    from datetime import datetime
+    wo = db.get(WorkOrder, wid) or _404()
+    on_hand = None
+    try:
+        b = get_sap().batch(wo.input_item, wo.input_batch, wo.input_whs) if wo.input_batch else None
+        on_hand = b["on_hand"] if b else None
+    except Exception:
+        pass
+    nxt = db.get(WorkOrder, next) if next else None
+    return render(request, "print_program.html", user, wo=wo, on_hand=on_hand, wip=_open_wip(db, wo), auto=auto,
+                  nxt=nxt, printed=datetime.now())
 
 
 @router.post("/wo/{wid}/{action}")
@@ -888,3 +1001,4 @@ async def attach(doc_type: str, doc_id: int, request: Request, file: UploadFile 
 def attach_get(aid: int, user=Depends(current_user), db: Session = Depends(get_db)):
     a = db.get(Attachment, aid) or _404()
     return FileResponse(a.stored_as, filename=a.filename)
+

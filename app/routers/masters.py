@@ -53,12 +53,16 @@ PROCESS_TYPES_VER = 3   # bump to re-apply the list above to an existing databas
 router = APIRouter(prefix="/masters")
 
 
-DEFAULT_MACHINES = [("CTL-2", "CTL-2", "CTL"), ("CTL-6-25", "CTL 6-25 MM", "CTL"), ("SHEAR", "Shearing", "Shearing")]
+DEFAULT_MACHINES = [("CTL-1", "CTL 6-25 MM", "CTL"), ("CTL-2", "CTL 01-06 MM", "CTL"),
+                    ("SHEAR", "Shearing 06-25 MM", "Shearing")]
+# names given by the first build (Dec 2026), renamed to the plant's names
+OLD_MACHINES = {"CTL-6-25": ("CTL-1", "CTL 6-25 MM"), "CTL-2": ("CTL-2", "CTL 01-06 MM"), "SHEAR": ("SHEAR", "Shearing 06-25 MM")}
+OLD_NAMES = {"CTL-6-25": "CTL 6-25 MM", "CTL-2": "CTL-2", "SHEAR": "Shearing"}
 
 
 def default_machine(db: Session, step: str, thick: float):
-    """Machine to suggest for a step: Shearing / Blanking -> the shearing line; CTL -> CTL 6-25 MM from 6 mm
-    up, else CTL-2. None when the masters don't have such a machine."""
+    """Machine to suggest for a step: Shearing / Blanking -> Shearing 06-25 MM; CTL -> CTL 6-25 MM (CTL-1) from
+    6 mm up, else CTL 01-06 MM (CTL-2). None when the masters don't have such a machine."""
     ms = db.execute(select(Machine).where(Machine.active)).scalars().all()
     s = (step or "").upper()
     def by(word):
@@ -86,6 +90,16 @@ def seed_masters(db: Session):
         for code, name, typ in DEFAULT_MACHINES:
             db.add(Machine(code=code, name=name, machine_type=typ, active=True))
         db.commit()
+    else:   # rename the first build's machines (only if nobody changed their names since)
+        changed = False
+        for m in db.execute(select(Machine)).scalars():
+            if m.code in OLD_MACHINES and m.name == OLD_NAMES[m.code]:
+                code, name = OLD_MACHINES[m.code]
+                if code != m.code and db.execute(select(Machine).where(Machine.code == code)).first():
+                    continue
+                m.code, m.name, changed = code, name, True
+        if changed:
+            db.commit()
     first = db.execute(select(ProcessType)).first() is None
     ver = db.get(KeyValue, "ptypes_ver")
     if not first and ver is not None and int(ver.value or 0) >= PROCESS_TYPES_VER:

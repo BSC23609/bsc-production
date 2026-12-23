@@ -197,6 +197,18 @@ class WorkOrder(Base):
     pcs_from_prev: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
     rfp_no: Mapped[str | None] = mapped_column(String(30), nullable=True)   # Ready-for-production number it came from
     stock_ref: Mapped[str | None] = mapped_column(String(30), nullable=True)   # Sales stock order (STK-...) it belongs to
+    # cutting program sheet (filled after Generate program, printed for the machine)
+    prog_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    prog_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    prog_by: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    op_type: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    location: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    vendor_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    vendor_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    painting: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    printing: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    colour: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    prog_remarks: Mapped[str | None] = mapped_column(String(250), nullable=True)
     # tracking
     completed_qty: Mapped[float] = mapped_column(Float, default=0)
     good_qty: Mapped[float] = mapped_column(Float, default=0)

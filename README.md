@@ -48,6 +48,17 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## Cutting program sheet (PRD-21)
+
+Machines: CTL-1 = CTL 6-25 MM, CTL-2 = CTL 01-06 MM, SHEAR = Shearing 06-25 MM (first-build names renamed on start).
+Generate program opens /wo/<id>/sheet, the plant's CUTTING PROGRAM form: cutting order no. (BSCQMS-PRD-CTP-...,
+given on print), machine, operation type (Cut to Length / Sheet to Sheet / ... from the process), operator,
+location (MDS-OWN, or the customer for job work), vendor code / name, painting, printing, colour, remarks.
+Save & print releases the work order, opens its WIP entry (shown as status "Execute" = WIP Draft) and opens the
+landscape print with the handwritten columns blank (setting / processing time, actual qty, good, defective, scrap,
+cutting remarks, packing, sticker). Buttons on the print: Go to WIP / completion, Next item, Work order.
+The WO view has Cutting program / Print cutting program. New work_orders columns prog_* (schema PRD-21).
+
 ## Coils FIFO first, machine suggestion, output item (PRD-19)
 
 - Coil order everywhere: oldest received first (FIFO), then smaller first on the same day (calc.coil_order_key,

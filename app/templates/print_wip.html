@@ -1,6 +1,6 @@
 {% extends "print_base.html" %}
 {% block title %}Production slip {{ wip.doc_no }}{% endblock %}
-{% block head %}<h1>PRODUCTION SLIP</h1><b>{{ wip.doc_no }}</b> · {{ wip.status }}{% endblock %}
+{% block head %}<h1>PRODUCTION SLIP</h1><b>{{ wip.doc_no }}</b> · {{ wip.status|wst }}{% endblock %}
 {% block content %}
 <div class="grid">
   <div><span>Date</span><b>{{ wip.wip_date|dt }}</b></div>

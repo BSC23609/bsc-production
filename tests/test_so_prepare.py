@@ -49,7 +49,7 @@ def test_one_prepare_per_so_and_next_item(c):
               "p2[0][grade]": "E250", "p2[0][thick]": 3, "p2[0][width]": 1500, "p2[0][planned_qty]": 10.7,
               "p2[0][out_whs]": "11"})
     r = c.post("/wo/save", data=d, follow_redirects=False)
-    assert r.headers["location"] == f"/wo/{ids[1]}/edit"
+    assert r.headers["location"] == f"/wo/{ids[0]}/sheet?next={ids[1]}"     # cutting program, then next item
     with SessionLocal() as s:
         assert s.get(WorkOrder, ids[1]).process_type_id == fb
         kid = s.query(WorkOrder).filter_by(root_wo_id=ids[0]).one()
@@ -60,7 +60,7 @@ def test_one_prepare_per_so_and_next_item(c):
     assert r.headers["location"] == f"/wo/{ids[2]}/edit"
     for i in (ids[2], ids[1]):
         r = c.post("/wo/save", data=wo_form_data(i, process_type_id=_pt("CTL"), action="generate"), follow_redirects=False)
-    assert r.headers["location"] == "/wo?q=28522"
+    assert r.headers["location"] == f"/wo/{ids[1]}/sheet"                   # last item: no next
     assert _ready(28522) == []
     ok(c.get("/wo?q=28522"), "WO-")
 

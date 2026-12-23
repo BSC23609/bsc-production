@@ -8,6 +8,9 @@
       {% elif root %}&middot; second stage of <a href="/wo/{{ root.id }}">{{ root.doc_no }}</a>{% endif %}</div></div>
   <span class="sp"></span>
   <div class="actions">
+  {% if wo.status in ('Planning', 'Released', 'In Production') and can('plan') and not waiting %}
+    <a class="btn" href="/wo/{{ wo.id }}/sheet">Cutting program</a>{% endif %}
+  {% if wo.prog_no %}<a class="btn sec" href="/wo/{{ wo.id }}/sheet/print" target="_blank">Print cutting program</a>{% endif %}
   <a class="btn sec" href="/wo/{{ wo.id }}/card" target="_blank">Print job card</a>
   {% if wo.status == 'Ready' and can('plan') %}
     <a class="btn" href="/wo/{{ wo.id }}/edit">Prepare</a>
@@ -79,7 +82,7 @@
 <table class="t"><tr><th>WIP</th><th>Date</th><th class="n">Consumed t</th><th class="n">Rs/t</th><th>Goods Issue</th><th>Goods Receipt</th><th>Status</th><th></th></tr>
 {% for w in wips %}<tr><td><a href="/wip/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wip_date|dt }}</td><td class="n">{{ w.input_qty|qty }}</td>
   <td class="n">{{ w.price|amt }}</td><td>{{ w.gi_num or '' }}</td><td>{{ w.gr_num or '' }}</td>
-  <td><span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status }}</span></td>
+  <td><span class="st {{ 's-amber' if w.status == 'Draft' else STATUS_CLASS[w.status] }}">{{ w.status|wst }}</span></td>
   <td>{% if w.status == 'Posted' and can('plan') %}{% for o in w.outputs if o.kind == 'good' %}
       <a class="small" href="/wo/new?from_batch={{ o.batch_no }}&item={{ o.item_code }}&whs={{ o.out_whs }}&root={{ wo.id }}" title="Use as input for the next stage (SFG to FG)">Next stage: {{ o.batch_no }}</a><br>{% endfor %}{% endif %}</td></tr>
 {% else %}<tr><td colspan="8" class="muted">No production entered yet.</td></tr>{% endfor %}

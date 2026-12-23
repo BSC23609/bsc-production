@@ -2,7 +2,7 @@
 {% from "_macros.html" import item_cell %}
 {% block content %}
 <div class="head">
-  <div><h1>{{ wip.doc_no }} <span class="st {{ STATUS_CLASS[wip.status] }}">{{ wip.status }}</span></h1>
+  <div><h1>{{ wip.doc_no }} <span class="st {{ 's-amber' if wip.status == 'Draft' else STATUS_CLASS[wip.status] }}">{{ wip.status|wst }}</span></h1>
     <div class="muted">Production entry for <a href="/wo/{{ wo.id }}">{{ wo.doc_no }}</a> &middot; {{ WO_TYPES[wo.wo_type] }}{% if wo.card_name %} &middot; {{ wo.card_name }}{% endif %}</div></div>
 </div>
 {% if wip.status == 'Failed' and wip.error %}<div class="flash err">Last attempt failed in SAP: {{ wip.error }}</div>{% endif %}

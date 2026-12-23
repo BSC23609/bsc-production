@@ -70,9 +70,9 @@ def test_new_stock_order_goes_to_ready_for_production(c):
     assert r.headers["location"] == f"/wo/{ids[0]}/edit"
     ok(c.get(f"/wo/{ids[0]}/edit"), f"Stock order {ref}", "item 1 of 2")
     r = c.post("/wo/save", data=wo_form_data(ids[0], action="generate"), follow_redirects=False)
-    assert r.headers["location"] == f"/wo/{ids[1]}/edit"
+    assert r.headers["location"] == f"/wo/{ids[0]}/sheet?next={ids[1]}"
     r = c.post("/wo/save", data=wo_form_data(ids[1], action="generate"), follow_redirects=False)
-    assert r.headers["location"] == f"/wo?q={ref}"
+    assert r.headers["location"] == f"/wo/{ids[1]}/sheet"
     ok(c.get(f"/wo?q={ref}"), "WO-")
 
 
@@ -106,7 +106,7 @@ def test_machines_coil_options_and_output_item(c):
     from tests.conftest import clean_production
     with SessionLocal() as s:
         names = {m.name for m in s.query(Machine).all()}
-    assert {"CTL-2", "CTL 6-25 MM", "Shearing"} <= names
+    assert {"CTL 01-06 MM", "CTL 6-25 MM", "Shearing 06-25 MM"} <= names
     j = c.get("/api/coil-options", params={"thick": 16, "width": 1500, "grade": "E350"}).json()
     assert [r["batch"] for r in j] == ["JW-012361", "JW-012362"]                 # oldest first
     it = c.get("/api/cut-item", params={"thick": 5, "width": 1500, "length": 3000, "grade": "E250"}).json()
@@ -118,11 +118,11 @@ def test_machines_coil_options_and_output_item(c):
     with SessionLocal() as s:
         stk = s.query(WorkOrder).filter(WorkOrder.stock_ref.isnot(None)).one()
         so = s.query(WorkOrder).filter(WorkOrder.so_num == 28531).first()
-        assert stk.outputs[0].item_code == "HRC000000000205" and stk.machine.name == "CTL-2"   # 5 mm
+        assert stk.outputs[0].item_code == "HRC000000000205" and stk.machine.name == "CTL 01-06 MM"   # 5 mm
         assert so.wo_type == "MTO" and stk.wo_type == "MTS"
         thick_so = so.thick
         mname = so.machine.name if so.machine else ""
-    assert mname == ("CTL 6-25 MM" if thick_so >= 6 else "CTL-2")
+    assert mname == ("CTL 6-25 MM" if thick_so >= 6 else "CTL 01-06 MM")
     r = ok(c.get(f"/wo/{stk.id}/edit"), "Suggested coils of this size", "oldest first (FIFO)", "Received")
 
 
@@ -138,7 +138,7 @@ def test_edit_item_without_machine_suggests_one(c):
         w.machine_id = None
         s.commit()
         wid, thick = w.id, w.thick
-        want = s.query(Machine).filter_by(name="CTL 6-25 MM" if thick >= 6 else "CTL-2").one().id
+        want = s.query(Machine).filter_by(name="CTL 6-25 MM" if thick >= 6 else "CTL 01-06 MM").one().id
     r = ok(c.get(f"/wo/{wid}/edit"), "Machine")
     assert f'<option value="{want}" selected' in r.text
     ok(c.get("/wo/new"))

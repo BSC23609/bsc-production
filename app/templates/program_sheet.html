@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Cutting program · {{ wo.doc_no }}</h1>
+  <div class="muted">Check the typed details, then <b>Save &amp; print</b>. The handwritten columns (times, actual qty, defective, scrap…) stay blank on the print for the machine. After printing the work order goes to <b>WIP / completion</b> with status <b>Execute</b>.</div></div></div>
+<form method="post" action="/wo/{{ wo.id }}/sheet">
+<input type="hidden" name="next" value="{{ nxt.id if nxt else '' }}">
+<div class="card">
+  <h2>Program details</h2>
+  <div class="grid g4">
+    <div><label>Cutting order no.</label><input value="{{ wo.prog_no or 'Given when printed' }}" disabled></div>
+    <div><label>Order date</label><input value="{{ wo.created_at|dt }}" disabled></div>
+    <div><label>Machine name</label><select name="machine_id"><option value="">-</option>
+      {% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if wo.machine_id == m.id }}>{{ m.name }}</option>{% endfor %}</select></div>
+    <div><label>Operation type</label><select name="op_type">{% for o in op_types %}<option {{ 'selected' if wo.op_type == o }}>{{ o }}</option>{% endfor %}</select></div>
+    <div><label>Operator</label><select name="operator_id"><option value="">-</option>
+      {% for o in operators %}<option value="{{ o.id }}" {{ 'selected' if wo.operator_id == o.id }}>{{ o.name }}</option>{% endfor %}</select>
+      {% if not operators %}<div class="small muted">No operators yet: add them in Planning → Operators.</div>{% endif %}</div>
+    <div><label>Location</label><input name="location" value="{{ wo.location or '' }}" placeholder="MDS-OWN"></div>
+    <div><label>Vendor code</label><input name="vendor_code" value="{{ wo.vendor_code or '' }}"></div>
+    <div><label>Vendor name</label><input name="vendor_name" value="{{ wo.vendor_name or '' }}"></div>
+    <div><label>Painting</label><select name="painting"><option value="N">N</option><option value="Y" {{ 'selected' if wo.painting }}>Y</option></select></div>
+    <div><label>Printing</label><select name="printing"><option value="N">N</option><option value="Y" {{ 'selected' if wo.printing }}>Y</option></select></div>
+    <div><label>Colour</label><input name="colour" list="colours" value="{{ wo.colour or '' }}">
+      <datalist id="colours">{% for c in colours %}<option>{{ c }}</option>{% endfor %}</datalist></div>
+    <div><label>SO no.</label><input value="{{ wo.so_num or wo.stock_ref or '' }}" disabled></div>
+  </div>
+  <div style="margin-top:10px"><label>Remarks</label><input name="prog_remarks" value="{{ wo.prog_remarks or '' }}"></div>
+</div>
+<div class="card">
+  <h2>Input</h2>
+  <div class="grid g4">
+    <div><label>IP description</label><div><b>{{ wo.input_item_name or wo.input_item }}</b></div></div>
+    <div><label>IP batch no.</label><div><b>{{ wo.input_batch }}</b></div></div>
+    <div><label>IP on stock (t)</label><div><b>{{ on_hand|qty if on_hand is not none else '-' }}</b></div></div>
+    <div><label>Coil no.</label><div><b>{{ wo.coil_no }}</b></div></div>
+  </div>
+</div>
+<div class="card tbl-wrap">
+  <h2>Output (from the work order)</h2>
+  <table class="t"><tr><th>Sl</th><th>OP description</th><th class="n">OP thick</th><th class="n">OP width</th><th class="n">OP length</th><th class="n">Output pcs</th><th class="n">OP quantity (t)</th></tr>
+  {% for o in wo.outputs %}<tr><td>{{ loop.index }}</td><td>{{ o.item_name or o.item_code }}</td><td class="n">{{ o.thick|n }}</td><td class="n">{{ o.width|n }}</td>
+    <td class="n">{{ o.length|n if o.length else '' }}</td><td class="n">{{ o.planned_pcs|int if o.planned_pcs else '' }}</td><td class="n">{{ o.planned_qty|qty }}</td></tr>{% endfor %}
+  </table>
+  <p class="small muted">To change sizes or pieces, edit the work order{% if wo.status == 'Planning' %} (<a href="/wo/{{ wo.id }}/edit">edit</a>){% endif %}.</p>
+</div>
+<div class="actions">
+  <button class="btn" name="action" value="print">Save &amp; print</button>
+  <button class="btn sec" name="action" value="save">Save</button>
+  {% if wo.prog_no %}<a class="btn sec" href="/wo/{{ wo.id }}/sheet/print" target="_blank">Print again</a>{% endif %}
+  <a class="btn sec" href="/wo/{{ wo.id }}">Work order</a>
+  {% if nxt %}<a class="btn sec" href="/wo/{{ nxt.id }}/edit">Skip to next item ({{ nxt.doc_no }})</a>{% endif %}
+</div>
+</form>
+{% endblock %}

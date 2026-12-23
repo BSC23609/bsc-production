@@ -2,7 +2,7 @@
 {% from "_macros.html" import attachments %}
 {% block content %}
 <div class="head">
-  <div><h1>{{ wip.doc_no }} <span class="st {{ STATUS_CLASS[wip.status] }}">{{ wip.status }}</span></h1>
+  <div><h1>{{ wip.doc_no }} <span class="st {{ 's-amber' if wip.status == 'Draft' else STATUS_CLASS[wip.status] }}">{{ wip.status|wst }}</span></h1>
     <div class="muted"><a href="/wo/{{ wo.id }}">{{ wo.doc_no }}</a> &middot; {{ WO_TYPES[wo.wo_type] }} &middot; {{ wip.wip_date|dt }} &middot; by {{ wip.created_by }}</div></div>
   <span class="sp"></span>
   <div class="actions">

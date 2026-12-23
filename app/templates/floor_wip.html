@@ -6,7 +6,7 @@
 <div x-data='floorWip({{ data|tojson }}, {{ wip.id }})'>
 <div class="whead">
   <div><div class="jno">{{ wo.doc_no }} · {{ wip.doc_no }}
-    <span class="pill {{ 'bad' if wip.status in ('Failed','Uncertain') else '' }}">{{ wip.status }}</span></div>
+    <span class="pill {{ 'bad' if wip.status in ('Failed','Uncertain') else '' }}">{{ wip.status|wst }}</span></div>
     <div class="jbatch">Coil <b>{{ wip.input_batch }}</b> · {{ wo.thick|n }} × {{ wo.width|n }} mm{% if wo.grade %} · {{ wo.grade }}{% endif %}</div></div>
   <div class="avail" x-show="d.avail !== null">
     <span>Coil balance</span><b x-text="fmt(d.avail)"></b><small>t</small></div>
