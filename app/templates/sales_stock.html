@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="head"><div><h1>Stock order</h1>
+  <div class="muted">Cut stock already made and on hand in SAP (plates, sheets, blanks), by size. Coils, scrap and end cuts are left out.</div></div>
+  <span class="sp"></span>
+  <a class="btn sec" href="/sales/stock?{{ request.query_params|string }}{{ '&' if request.query_params|string }}fmt=csv">Download (Excel)</a>
+</div>
+{% if err %}<div class="flash err">Could not read SAP: {{ err }}</div>{% endif %}
+
+<form class="card stkfilter">
+  <label>Thickness (mm)<select name="thick"><option value="">All</option>
+    {% for t in all_thick %}<option value="{{ t|n }}" {{ 'selected' if f.thick and f.thick|float == t }}>{{ t|n }}</option>{% endfor %}</select></label>
+  <label>Width (mm)<select name="width"><option value="">All</option>
+    {% for w in all_width %}<option value="{{ w|n }}" {{ 'selected' if f.width and f.width|float == w }}>{{ w|n }}</option>{% endfor %}</select></label>
+  <label>Grade<select name="grade"><option value="">All</option>
+    {% for g in all_grade %}<option {{ 'selected' if f.grade|upper == g }}>{{ g }}</option>{% endfor %}</select></label>
+  <label>Warehouse<select name="whs"><option value="">All</option>
+    {% for w in whss %}<option value="{{ w.code }}" {{ 'selected' if f.whs == w.code }}>{{ w.code }} · {{ w.name }}</option>{% endfor %}</select></label>
+  <label>Search<input name="q" value="{{ f.q }}" placeholder="Item, batch or coil no."></label>
+  <button class="btn">Show</button>{% if f.thick or f.width or f.grade or f.whs or f.q %}<a class="btn sec" href="/sales/stock">Clear</a>{% endif %}
+</form>
+
+<div class="stktiles">
+  <div class="card"><div class="muted small">Sizes</div><b>{{ sizes|length }}</b></div>
+  <div class="card"><div class="muted small">Pieces</div><b>{{ tot_p }}</b></div>
+  <div class="card"><div class="muted small">Tons</div><b>{{ tot_t|qty }}</b></div>
+</div>
+
+<div class="card tbl-wrap" x-data="{open: null}">
+<table class="t">
+<tr><th>Grade</th><th class="n">Thick (mm)</th><th class="n">Width (mm)</th><th class="n">Length (mm)</th><th>Size</th>
+  <th class="n">Pieces</th><th class="n">Tons</th><th class="n">Batches</th><th>Whs</th></tr>
+{% for g in sizes %}
+<tr class="stkrow" @click="open = open === {{ loop.index }} ? null : {{ loop.index }}" style="cursor:pointer">
+  <td><b>{{ g.grade or '-' }}</b></td><td class="n">{{ g.thick|n }}</td><td class="n">{{ g.width|n }}</td>
+  <td class="n">{{ g.length|n if g.length else 'CTL' }}</td>
+  <td class="small muted">{{ g.thick|n }} × {{ g.width|n }}{% if g.length %} × {{ g.length|n }}{% endif %}</td>
+  <td class="n">{{ g.pcs }}{% if g.pcs_est %}<span class="muted" title="Pieces worked out from the weight (not on the batch)">*</span>{% endif %}</td>
+  <td class="n"><b>{{ g.tons|qty }}</b></td>
+  <td class="n"><span class="link">{{ g.batches|length }} <span x-text="open === {{ loop.index }} ? '▴' : '▾'"></span></span></td>
+  <td>{{ g.whs|join(', ') }}</td></tr>
+<tr x-show="open === {{ loop.index }}" x-cloak><td colspan="9" class="stkdet">
+  <table class="t sub"><tr><th>Batch</th><th>Item</th><th>Coil no.</th><th>Whs</th><th class="n">Pieces</th><th class="n">Tons</th><th>Made / received</th></tr>
+  {% for b in g.batches %}<tr><td>{{ b.batch }}</td><td>{{ b.item_code }}<div class="small muted">{{ b.item_name }}</div></td>
+    <td>{{ b.coil_no }}</td><td>{{ b.whs }}</td><td class="n">{{ b.pcs_shown }}</td><td class="n">{{ b.on_hand|qty }}</td><td>{{ b.in_date }}</td></tr>{% endfor %}
+  </table></td></tr>
+{% else %}<tr><td colspan="9" class="muted">No cut stock matches.</td></tr>{% endfor %}
+{% if sizes %}<tr class="tot"><td colspan="5">Total · {{ sizes|length }} size{{ '' if sizes|length == 1 else 's' }}</td>
+  <td class="n"><b>{{ tot_p }}</b></td><td class="n"><b>{{ tot_t|qty }}</b></td><td colspan="2"></td></tr>{% endif %}
+</table>
+<p class="small muted" style="margin-top:8px">Click a size to see its batches. * pieces worked out from the weight where the batch has no piece count.</p>
+</div>
+{% endblock %}

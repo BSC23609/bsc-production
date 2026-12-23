@@ -107,6 +107,17 @@ class SqlReader:
         sql += " ORDER BY Q.Quantity ASC, T0.InDate ASC, T0.AbsEntry ASC"   # small to big, then FIFO
         return coil_order([_batch_row(r) for r in self._all(sql, tuple(params))])
 
+    def finished_stock(self, whs="", limit=5000):
+        """Cut stock on hand (plates, sheets, blanks, flats): every batch that is not a coil, scrap or end cut."""
+        sql = (f"SELECT TOP {int(limit)} {BATCH_COLS} {BATCH_FROM} WHERE Q.Quantity > 0"
+               " AND I.ItemName NOT LIKE %s AND T0.ItemCode NOT IN (%s, %s)")
+        params: list = ["%COIL%", self.s.scrap_item, self.s.endcut_item]
+        if whs:
+            sql += " AND Q.WhsCode = %s"
+            params.append(whs)
+        sql += " ORDER BY T0.U_Thick, T0.U_Width, T0.U_Length, T0.InDate"
+        return [_batch_row(r) for r in self._all(sql, tuple(params))]
+
     def batch(self, item, batch, whs=""):
         sql = f"SELECT TOP 1 {BATCH_COLS} {BATCH_FROM} WHERE T0.ItemCode = %s AND T0.DistNumber = %s"
         params = [item, batch]

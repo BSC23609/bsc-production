@@ -74,13 +74,13 @@ ITEMS = [
 def _seed_batches():
     b = []
 
-    def add(item, batch, whs, binc, qty, price, coil, grade, t, w, l=0, heat="", tc="", cust=("", ""), in_date=""):
+    def add(item, batch, whs, binc, qty, price, coil, grade, t, w, l=0, heat="", tc="", cust=("", ""), in_date="", pcs=0):
         if not in_date:   # sample receipt dates: older batch numbers came in earlier
             n = int(re.sub(r"\D", "", batch)[-3:] or 0)
             in_date = (date(2026, 12, 20) - timedelta(days=(400 - n % 400) // 6)).isoformat()
         b.append({"item_code": item, "batch": batch, "whs": whs, "bin": binc, "on_hand": qty, "price": price,
                   "coil_no": coil, "mother_coil": "", "grade": grade, "thick": t, "width": w, "length": l,
-                  "heat_no": heat, "tc_no": tc, "pcs": 0, "cust_code": cust[0], "cust_name": cust[1],
+                  "heat_no": heat, "tc_no": tc, "pcs": pcs, "cust_code": cust[0], "cust_name": cust[1],
                   "in_date": in_date})
     add("HR000000000136", "JW-012301", "38", "38-A-SHED-A1", 25.412, 62950.0, "2619711 / NF077801", "E250", 10, 1250,
         heat="H41207", tc="TC/SAIL/88213")
@@ -113,12 +113,24 @@ def _seed_batches():
         heat="H41330", tc="TC/SAIL/88430")
     add("HR000000000147", "JW-012362", "38", "38-B-SHED-B2", 25.150, 70100.0, "2620161 / NF078171", "E350", 16, 1500,
         heat="H41331", tc="TC/SAIL/88431")
+    # cut stock already made (plates / sheets in the Chennai warehouse), for Sales > Stock order
+    for item, batch, binc, qty, coil, grade, t, w, l, pcs in [
+        ("HRC000000000201", "JW-012240-C", "11-A-SHED-A1", 4.428, "2619580 / NF077690", "E250", 5.8, 1250, 2500, 31),
+        ("HRC000000000201", "JW-012262-C", "11-A-SHED-A2", 2.857, "2619601 / NF077711", "E250", 5.8, 1250, 2500, 20),
+        ("HRC000000000203", "JW-012251-C", "11-A-SHED-A2", 3.554, "2619588 / NF077700", "E250", 4.8, 1250, 2500, 30),
+        ("HRC000000000206", "JW-012270-C", "11-B-SHED-B1", 5.925, "2619612 / NF077720", "E250", 8, 1250, 2500, 30),
+        ("HRC000000000208", "JW-012275-C", "11-B-SHED-B1", 7.406, "2619615 / NF077724", "E250", 12, 1250, 2500, 25),
+        ("HRC000000000141", "JW-012281-C", "11-B-SHED-B2", 5.333, "NM2611071", "E350", 10, 1500, 2500, 18),
+        ("HRC000000000142", "JW-012283-C", "11-B-SHED-B2", 8.954, "2619640 / NF077750", "E250", 12, 1500, 6300, 10),
+        ("HRC000000000215", "JW-012290-C", "11-B-SHED-B2", 9.551, "2619650 / NF077760", "E350", 16, 1500, 6300, 8),
+    ]:
+        add(item, batch, "11", binc, qty, 66500.0, coil, grade, t, w, l, pcs=pcs)
     for x in b:
         x["mother_coil"] = x.get("mother_coil") or ""
     return b
 
 
-SEED_VER = 3   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 4   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):
@@ -234,6 +246,13 @@ class MockSap:
         res = [r for r in self._agg(rows) if not q or q in r["batch"].lower() or q in r["coil_no"].lower()
                or q in r["item_code"].lower() or q in r["item_name"].lower() or q in r["mother_coil"].lower()]
         return copy.deepcopy(coil_order(res)[:limit])
+
+    def finished_stock(self, whs="", limit=5000):
+        from ..config import settings
+        rows = [x for x in self.stock if x["on_hand"] > 0 and (not whs or x["whs"] == whs)
+                and x["item_code"] not in (settings.scrap_item, settings.endcut_item)]
+        rows = [r for r in self._agg(rows) if "COIL" not in r["item_name"].upper()]
+        return copy.deepcopy(rows[:limit])
 
     def batch(self, item, batch, whs=""):
         rows = [x for x in self.stock if x["item_code"] == item and x["batch"] == batch and (not whs or x["whs"] == whs)]

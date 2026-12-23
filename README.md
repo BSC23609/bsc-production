@@ -48,6 +48,14 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## Sales > Stock order (PRD-13)
+
+Cut stock already made and on hand in SAP (every batch that is not a coil, scrap or end cut), grouped by
+grade x thickness x width x length with pieces and tons; filters for thickness, width, grade, warehouse and text,
+click a size for its batches, Download gives a CSV for Excel. Pieces come from the batch (U_Pcs); when a batch
+has none they are worked out from the weight (marked *). Open to every logged-in user. SAP read:
+SqlReader.finished_stock (OBTN/OBTQ/OITM, item name not like %COIL%).
+
 ## One Prepare per sales order; coil output for Fold Back (PRD-12)
 
 Ready for production shows one **Prepare SO** button per sales order. It opens the first waiting item; a strip at

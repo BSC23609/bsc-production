@@ -165,3 +165,16 @@ pre.tpl{white-space:pre-wrap;background:#f7f9fc;border:1px solid #dfe6ee;border-
 .sochip.done { background: #ecfdf5; border-color: #a7f3d0; }
 .sochip.done small { color: #047857; }
 .sochip.cur { border: 2px solid #0a2b66; background: #eef3fb; }
+
+/* Sales > Stock order */
+.stkfilter { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.stkfilter label { display: flex; flex-direction: column; font-size: 12px; color: #64748b; gap: 3px; }
+.stkfilter select, .stkfilter input { min-width: 130px; }
+.stktiles { display: grid; grid-template-columns: repeat(3, minmax(0, 200px)); gap: 12px; margin: 12px 0; }
+.stktiles .card { padding: 10px 14px; margin: 0; }
+.stktiles b { font-size: 22px; color: #0a2b66; }
+.stkrow:hover td { background: #f4f7fb; }
+.stkdet { background: #f8fafc; padding: 8px 14px !important; }
+table.t.sub { font-size: 12.5px; }
+.link { color: #0a2b66; }
+[x-cloak] { display: none !important; }

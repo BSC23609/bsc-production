@@ -11,7 +11,7 @@ from .. import notify
 from ..db import get_db
 from ..models import WoOutput, WorkOrder
 from ..sap import get_sap
-from ..security import need
+from ..security import current_user, need
 from ..so_import import parse_size, so_from_sap
 from ..web import flash, render
 from .production import make_drafts, multi_types
@@ -123,3 +123,95 @@ async def push(request: Request, user=Depends(need("plan")), db: Session = Depen
         db.commit()
         res["notified"] = notify.notify_push(db, so, res["drafts"], notify.base_url_of(request), user.name, "Open SO")
     return render(request, "wo_from_so.html", user, results=results, from_sap=True, multi_types=multi_types(db))
+
+
+# ---------------------------------------------------------------- stock order: cut stock already made
+_SIZE_RE = __import__("re").compile(r"(\d+(?:\.\d+)?)\s*(?:MM)?\s*X\s*(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)", __import__("re").I)
+
+
+def _dims(r: dict) -> tuple[float, float, float]:
+    """Thickness, width, length from the batch fields, else from the item name (e.g. HR PLATE 10X1500X2500XE350)."""
+    t, w, ln = r.get("thick") or 0, r.get("width") or 0, r.get("length") or 0
+    if not (t and w and ln):
+        m = _SIZE_RE.search(r.get("item_name") or "")
+        if m:
+            t, w, ln = t or float(m.group(1)), w or float(m.group(2)), ln or float(m.group(3))
+    return float(t), float(w), float(ln)
+
+
+def stock_sizes(rows: list[dict], density: float) -> list[dict]:
+    """Batches grouped by size (grade x thickness x width x length): pieces and tons on hand."""
+    from ..calc import r3
+    out: dict[tuple, dict] = {}
+    for r in rows:
+        t, w, ln = _dims(r)
+        grade = (r.get("grade") or "").upper()
+        k = (t, w, ln, grade)
+        g = out.setdefault(k, {"thick": t, "width": w, "length": ln, "grade": grade, "tons": 0.0, "pcs": 0.0,
+                               "pcs_est": False, "batches": [], "whs": set(), "items": set()})
+        pcs = r.get("pcs") or 0
+        if not pcs and t and w and ln:   # pieces not on the batch: work them out from the weight
+            pcs = round(r["on_hand"] * 1e9 / (t * w * ln * density))
+            g["pcs_est"] = True
+        g["tons"] = r3(g["tons"] + r["on_hand"])
+        g["pcs"] += pcs
+        g["whs"].add(r["whs"])
+        g["items"].add(r["item_name"])
+        g["batches"].append({**r, "pcs_shown": int(pcs)})
+    res = []
+    for g in out.values():
+        g["whs"], g["items"] = sorted(g["whs"]), sorted(g["items"])
+        g["pcs"] = int(g["pcs"])
+        res.append(g)
+    return sorted(res, key=lambda g: (g["thick"], g["width"], g["length"], g["grade"]))
+
+
+@router.get("/stock")
+def stock_order(request: Request, thick: str = "", width: str = "", grade: str = "", whs: str = "", q: str = "",
+                fmt: str = "", user=Depends(current_user)):
+    from ..config import settings
+    err, whss, rows = "", [], []
+    try:
+        sap = get_sap()
+        whss = sap.warehouses()
+        rows = sap.finished_stock(whs)
+    except Exception as e:  # SAP unreachable: show the page with the reason
+        err = str(e)
+    sizes = stock_sizes(rows, settings.density)
+    all_thick = sorted({g["thick"] for g in sizes if g["thick"]})
+    all_width = sorted({g["width"] for g in sizes if g["width"]})
+    all_grade = sorted({g["grade"] for g in sizes if g["grade"]})
+
+    def num(v):
+        try:
+            return float(v)
+        except ValueError:
+            return None
+    if num(thick) is not None:
+        sizes = [g for g in sizes if abs(g["thick"] - num(thick)) < 0.001]
+    if num(width) is not None:
+        sizes = [g for g in sizes if abs(g["width"] - num(width)) < 0.5]
+    if grade:
+        sizes = [g for g in sizes if g["grade"] == grade.upper()]
+    if q.strip():
+        ql = q.strip().lower()
+        sizes = [g for g in sizes if any(ql in s.lower() for s in g["items"])
+                 or any(ql in (b["batch"] + " " + b.get("coil_no", "")).lower() for b in g["batches"])]
+    tot_t = round(sum(g["tons"] for g in sizes), 3)
+    tot_p = sum(g["pcs"] for g in sizes)
+    if fmt == "csv":
+        import csv
+        import io
+        from fastapi.responses import Response
+        buf = io.StringIO()
+        wr = csv.writer(buf)
+        wr.writerow(["Grade", "Thickness (mm)", "Width (mm)", "Length (mm)", "Pieces", "Tons", "Batches", "Warehouses", "Items"])
+        for g in sizes:
+            wr.writerow([g["grade"], g["thick"], g["width"], g["length"] or "", g["pcs"], g["tons"], len(g["batches"]),
+                         " ".join(g["whs"]), " | ".join(g["items"])])
+        wr.writerow(["Total", "", "", "", tot_p, tot_t, "", "", ""])
+        return Response(buf.getvalue(), media_type="text/csv",
+                        headers={"Content-Disposition": f"attachment; filename=stock_order_{date.today()}.csv"})
+    return render(request, "sales_stock.html", user, sizes=sizes, whss=whss, err=err, f=dict(
+        thick=thick, width=width, grade=grade, whs=whs, q=q), all_thick=all_thick, all_width=all_width,
+        all_grade=all_grade, tot_t=tot_t, tot_p=tot_p)

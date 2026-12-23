@@ -29,9 +29,10 @@
 <div class="wrap">
 <nav class="side">
   <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
-  {% if can('plan') %}<div class="grp">Sales</div>
-  <a href="/sales/open-so" class="{{ 'on' if p.startswith('/sales') }}">Open SO (from SAP)</a>
+  <div class="grp">Sales</div>
+  {% if can('plan') %}<a href="/sales/open-so" class="{{ 'on' if p.startswith('/sales/open-so') or p.startswith('/sales/push') }}">Open SO (from SAP)</a>
   <a href="/wo/from-so" class="{{ 'on' if p.startswith('/wo/from-so') }}">Upload sales order</a>{% endif %}
+  <a href="/sales/stock" class="{{ 'on' if p.startswith('/sales/stock') }}">Stock order</a>
   <div class="grp">Production</div>
   {% set rc = ready_count() %}<a href="/ready" class="{{ 'on' if p.startswith('/ready') }}">Ready for production{% if rc %} <span class="badge">{{ rc }}</span>{% endif %}</a>
   <a href="/wo" class="{{ 'on' if (p.startswith('/wo') and not p.startswith('/wo/from-so')) or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
