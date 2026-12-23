@@ -48,6 +48,18 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## Coils FIFO first, machine suggestion, output item (PRD-19)
+
+- Coil order everywhere: oldest received first (FIFO), then smaller first on the same day (calc.coil_order_key,
+  SQL ORDER BY InDate, Quantity). Suggested coil = oldest coil that covers the need.
+- Batch search shows the quantity in its own column on the left, then batch, item and received date.
+- Prepare / work order form: suggested coil shows Received date and days in stock, FIFO 1st tag, and a
+  "Other coils of this size (oldest first)" select to switch coil (/api/coil-options).
+- Machines seeded on first start: CTL-2, CTL 6-25 MM, Shearing (edit in Planning > Machines). Suggested machine:
+  CTL from 6 mm -> CTL 6-25 MM, below -> CTL-2; Shearing / Blanking -> Shearing. Operators: add in Planning > Operators.
+- Output item filled from the size when empty (/api/cut-item; CTL item when no item of that length).
+- Production type defaults: from a sales order Make to Order, from a stock order Make to Stock; can be changed.
+
 ## New stock order (PRD-15)
 
 Sales > Stock order > + New stock order: sizes (grade, thick, width, length, pieces or tons) to cut for stock.

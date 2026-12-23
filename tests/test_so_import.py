@@ -106,20 +106,22 @@ def test_bad_file(c):
     assert "Could not" in r.text or "no readable text" in r.text
 
 
-def test_coil_order_small_then_fifo():
+def test_coil_order_fifo_then_small():
     from app.calc import coil_order
     rows = [{"batch": "A", "on_hand": 20.0, "in_date": "2026-11-01"}, {"batch": "B", "on_hand": 5.0, "in_date": "2026-12-10"},
             {"batch": "C", "on_hand": 5.0, "in_date": "2026-10-05"}, {"batch": "D", "on_hand": 12.0, "in_date": ""}]
-    assert [r["batch"] for r in coil_order(rows)] == ["C", "B", "D", "A"]
+    assert [r["batch"] for r in coil_order(rows)] == ["C", "A", "B", "D"]   # oldest first; no date last
+    same_day = [{"batch": "X", "on_hand": 9.0, "in_date": "2026-12-03"}, {"batch": "Y", "on_hand": 4.0, "in_date": "2026-12-03"}]
+    assert [r["batch"] for r in coil_order(same_day)] == ["Y", "X"]          # same day: small first
 
 
-def test_batch_search_is_small_first(c):
+def test_batch_search_is_oldest_first(c):
     rows = c.get("/api/batches", params={"whs": "38"}).json()
-    qty = [r["on_hand"] for r in rows]
-    assert qty == sorted(qty) and all(r.get("in_date") for r in rows)
+    dates = [r["in_date"] for r in rows]
+    assert dates == sorted(dates) and all(dates)
 
 
 def test_fifo_check(c):
-    j = c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012301", "whs": "38"}).json()
-    assert j["first"]["batch"] == "JW-012317" and j["rank"] == 2      # 24.876 t comes before 25.412 t
-    assert c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012317", "whs": "38"}).json()["first"] is None
+    j = c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012317", "whs": "38"}).json()
+    assert j["first"]["batch"] == "JW-012301" and j["rank"] == 2      # JW-012301 came in earlier
+    assert c.get("/api/fifo-check", params={"item": "HR000000000136", "batch": "JW-012301", "whs": "38"}).json()["first"] is None

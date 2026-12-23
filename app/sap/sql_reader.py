@@ -104,7 +104,7 @@ class SqlReader:
             sql += (" AND (T0.DistNumber LIKE %s OR T0.U_CoilNo LIKE %s OR T0.ItemCode LIKE %s"
                     " OR I.ItemName LIKE %s OR T0.U_Mothercoil LIKE %s)")
             params += [like] * 5
-        sql += " ORDER BY Q.Quantity ASC, T0.InDate ASC, T0.AbsEntry ASC"   # small to big, then FIFO
+        sql += " ORDER BY T0.InDate ASC, Q.Quantity ASC, T0.AbsEntry ASC"   # oldest first (FIFO), then small to big
         return coil_order([_batch_row(r) for r in self._all(sql, tuple(params))])
 
     def grades(self) -> list[str]:

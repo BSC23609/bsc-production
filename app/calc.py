@@ -89,8 +89,9 @@ def weight_deviation_pct(entered_qty, formula_qty) -> float | None:
 
 
 def coil_order_key(b: dict):
-    """Coil picking order agreed with the plant: smallest quantity first, then oldest received first (FIFO)."""
-    return (round(float(b.get("on_hand") or 0), 3), str(b.get("in_date") or "9999-12-31"), b.get("abs_entry") or 0)
+    """Coil picking order agreed with the plant: oldest received first (FIFO: a coil from 3 Dec before one from
+    10 Dec), then the smaller quantity first when two came in on the same day."""
+    return (str(b.get("in_date") or "9999-12-31"), round(float(b.get("on_hand") or 0), 3), b.get("abs_entry") or 0)
 
 
 def coil_order(rows: list[dict]) -> list[dict]:

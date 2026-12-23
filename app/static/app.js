@@ -48,7 +48,7 @@ function woForm(data) {
     t: data.wo_type || "MTS",
     input: data.input || null,
     planned_qty: data.planned_qty || "",
-    bin_abs: data.bin_abs || 0, bin_code: data.bin_code || "", srcBins: [],
+    bin_abs: data.bin_abs || 0, bin_code: data.bin_code || "", srcBins: [], coilOpts: [],
     so: data.so || null,
     card_code: data.card_code || "", card_name: data.card_name || "",
     outputs: (data.outputs || []).length ? data.outputs : [],
@@ -89,13 +89,30 @@ function woForm(data) {
       this.$watch("outputs", () => { if (this.showP2() && !this.p2Dirty) this.fillP2(); });
       if (this.showP2()) this.fillP2();
       this.whsList = await warehouses();
-      if (this.input) this.loadSrcBins();
+      if (this.input) { this.loadSrcBins(); this.loadCoilOpts(); }
       for (const o of this.outputs) this.loadBins(o.out_whs);
+      this.outputs.forEach(o => this.autoItem(o));
+      this.$watch("outputs", () => this.outputs.forEach(o => this.autoItem(o)));
+    },
+    /* other coils of the same size, oldest first, to pick from */
+    async loadCoilOpts() {
+      const i = this.input; if (!i || !i.thick || !i.width) { this.coilOpts = []; return; }
+      const r = await getJSON("/api/coil-options?" + qs({thick: i.thick, width: i.width, grade: i.grade || "", whs: i.whs || "38"}));
+      this.coilOpts = Array.isArray(r) ? r : [];
+    },
+    pickCoilOpt(batch) { const b = this.coilOpts.find(x => x.batch === batch); if (b) fifoGuard(b).then(go => { if (go) this.chooseBatch(b); }); },
+    /* output item filled from the size when it is empty */
+    async autoItem(o) {
+      if (o.item_code || !o.thick || !o.width || o._looked === `${o.thick}x${o.width}x${o.length}`) return;
+      o._looked = `${o.thick}x${o.width}x${o.length}`;
+      const it = await getJSON("/api/cut-item?" + qs({thick: o.thick, width: o.width, length: o.length || 0, grade: o.grade || this.input?.grade || ""}));
+      if (it && it.code && !o.item_code) { o.item_code = it.code; o.item_name = it.name; }
     },
     async loadSrcBins() {
       if (!this.input) return;
       const b = await getJSON("/api/batch?" + qs({item: this.input.item_code, batch: this.input.batch, whs: this.input.whs}));
       this.srcBins = b.bins || [];
+      if (b.in_date && !this.input.in_date) this.input = {...this.input, in_date: b.in_date};
       if (this.srcBins.length === 1 && !this.bin_abs) { this.bin_abs = this.srcBins[0].abs; this.bin_code = this.srcBins[0].code; }
       if (!this.planned_qty) this.planned_qty = b.on_hand;
     },
@@ -105,7 +122,7 @@ function woForm(data) {
     chooseBatch(b) {
       this.input = b; this.planned_qty = b.on_hand; this.bin_abs = 0; this.bin_code = "";
       if (b.cust_code && !this.card_code) { this.card_code = b.cust_code; this.card_name = b.cust_name; }
-      this.loadSrcBins();
+      this.loadSrcBins(); this.loadCoilOpts();
     },
     chooseSo(s) {
       this.so = s; this.card_code = s.card_code; this.card_name = s.card_name;
@@ -172,7 +189,7 @@ function whsBin(whs0) {
 }
 
 
-/* ---------------- FIFO coil picking: smallest first, then oldest ---------------- */
+/* ---------------- FIFO coil picking: oldest first, then small to big ---------------- */
 function ageDays(d) {
   const t = Date.parse(d); return isNaN(t) ? "" : Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }

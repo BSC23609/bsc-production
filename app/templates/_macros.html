@@ -20,10 +20,11 @@
   <div class="small" style="color:var(--red)" x-text="err"></div>
   <div class="pop" x-show="open">
     <template x-if="!results.length"><div class="row muted">No batches with stock found.</div></template>
-    <div class="row small muted" x-show="results.length" style="cursor:default">Smallest first, then oldest (FIFO)</div>
-    <template x-for="b in results"><div class="row" @click="fifoGuard(b).then(go => { if (go) { {{ onpick }}; open=false; q=b.batch } })">
-      <b x-text="b.batch"></b> <span class="fifo" x-show="fifoFirst(b, results)">FIFO 1st</span> &middot; <span x-text="b.item_name"></span><br>
-      <span class="small muted" x-text="`Whs ${b.whs} | ${fmt3(b.on_hand)} t | coil ${b.coil_no || '-'} | ${b.grade} ${b.thick}x${b.width}` + (b.in_date ? ` | in ${b.in_date} (${ageDays(b.in_date)} d)` : '')"></span>
+    <div class="row small muted bphead" x-show="results.length" style="cursor:default"><span>Qty (t)</span><span>Oldest first (FIFO)</span></div>
+    <template x-for="b in results"><div class="row bprow" @click="fifoGuard(b).then(go => { if (go) { {{ onpick }}; open=false; q=b.batch } })">
+      <div class="bpqty" x-text="fmt3(b.on_hand)"></div>
+      <div><b x-text="b.batch"></b> <span class="fifo" x-show="fifoFirst(b, results)">FIFO 1st</span> &middot; <span x-text="b.item_name"></span><br>
+      <span class="small muted" x-text="(b.in_date ? `In ${b.in_date} (${ageDays(b.in_date)} d) | ` : '') + `Whs ${b.whs} | coil ${b.coil_no || '-'} | ${b.grade} ${b.thick}x${b.width}`"></span></div>
     </div></template>
   </div>
 </div>

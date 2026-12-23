@@ -53,10 +53,39 @@ PROCESS_TYPES_VER = 3   # bump to re-apply the list above to an existing databas
 router = APIRouter(prefix="/masters")
 
 
+DEFAULT_MACHINES = [("CTL-2", "CTL-2", "CTL"), ("CTL-6-25", "CTL 6-25 MM", "CTL"), ("SHEAR", "Shearing", "Shearing")]
+
+
+def default_machine(db: Session, step: str, thick: float):
+    """Machine to suggest for a step: Shearing / Blanking -> the shearing line; CTL -> CTL 6-25 MM from 6 mm
+    up, else CTL-2. None when the masters don't have such a machine."""
+    ms = db.execute(select(Machine).where(Machine.active)).scalars().all()
+    s = (step or "").upper()
+    def by(word):
+        return [m for m in ms if word in (m.machine_type or "").upper() or word in (m.name or "").upper()]
+    if "SHEAR" in s or "BLANK" in s:
+        c = by("SHEAR")
+        return c[0] if c else None
+    if "CTL" in s:
+        c = by("CTL")
+        if not c:
+            return None
+        thick_line = [m for m in c if "6-25" in (m.name or "") or "6-25" in (m.code or "")]
+        if thick_line and (thick or 0) >= 6:
+            return thick_line[0]
+        rest = [m for m in c if m not in thick_line]
+        return (rest or c)[0]
+    return None
+
+
 def seed_masters(db: Session):
     """First start: create the process list. Later list changes: add the new types, put all in the plant's order and
     switch off the old ones (they stay in the database because old work orders point to them)."""
     from ..models import KeyValue
+    if db.execute(select(Machine)).first() is None:   # the Chennai lines; edit in Planning > Machines
+        for code, name, typ in DEFAULT_MACHINES:
+            db.add(Machine(code=code, name=name, machine_type=typ, active=True))
+        db.commit()
     first = db.execute(select(ProcessType)).first() is None
     ver = db.get(KeyValue, "ptypes_ver")
     if not first and ver is not None and int(ver.value or 0) >= PROCESS_TYPES_VER:

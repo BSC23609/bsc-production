@@ -31,7 +31,7 @@
       <div class="small muted" x-show="steps().length > 1" x-text="steps().map((x, i) => `${i + 1}. ${x}`).join('  →  ')"></div></div>
     <div><label>Priority</label><input name="priority" inputmode="numeric" value="{{ wo.priority if wo else 1 }}"></div>
     <div><label>Machine</label><select name="machine_id"><option value="">-</option>
-      {% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if wo and wo.machine_id == m.id }}>{{ m.code }} - {{ m.name }}</option>{% endfor %}</select></div>
+      {% for m in machines %}<option value="{{ m.id }}" {{ 'selected' if (wo and wo.machine_id == m.id) or (sugg_machine and sugg_machine == m.id) }}>{{ m.code }} - {{ m.name }}</option>{% endfor %}</select></div>
     <div><label>Operator</label><select name="operator_id"><option value="">-</option>
       {% for o in operators %}<option value="{{ o.id }}" {{ 'selected' if wo and wo.operator_id == o.id }}>{{ o.code }} - {{ o.name }}</option>{% endfor %}</select></div>
   </div>
@@ -49,9 +49,19 @@
     <div style="margin-top:12px" class="note">
       <b x-text="input.batch"></b> &middot; <span x-text="input.item_code"></span> <span x-text="input.item_name"></span><br>
       <span x-text="`Warehouse ${input.whs} | stock ${fmt3(input.on_hand)} t | coil ${input.coil_no || '-'} | heat ${input.heat_no || '-'} | TC ${input.tc_no || '-'} | ${input.grade} ${input.thick} x ${input.width}`"></span>
-      <span x-show="input.price" x-text="` | Rs ${Number(input.price).toLocaleString('en-IN')}/t`"></span>
+      <span x-show="input.price" x-text="` | Rs ${Number(input.price).toLocaleString('en-IN')}/t`"></span><br>
+      <span x-show="input.in_date"><b>Received <span x-text="input.in_date"></span></b> <span class="muted" x-text="`(${ageDays(input.in_date)} days in stock)`"></span></span>
+      <span class="fifo" x-show="coilOpts.length && coilOpts[0].batch === input.batch">FIFO 1st</span>
     </div>
   </template>
+  <div class="coilopts" x-show="input && coilOpts.length > 1">
+    <label style="margin:0">Other coils of this size (oldest first)</label>
+    <select @change="pickCoilOpt($event.target.value); $event.target.value = ''">
+      <option value="" x-text="`Change coil… (${coilOpts.length} of this size in stock)`"></option>
+      <template x-for="c in coilOpts"><option :value="c.batch" :disabled="c.batch === input.batch"
+        x-text="`${fmt3(c.on_hand)} t | ${c.batch} | in ${c.in_date || '-'}` + (c.in_date ? ` (${ageDays(c.in_date)} d)` : '') + ` | ${c.grade} | coil ${c.coil_no || '-'}` + (c.batch === input.batch ? '  ← selected' : '')"></option></template>
+    </select>
+  </div>
   <div class="grid g4" style="margin-top:12px" x-show="input">
     <div><label>Bin</label><select name="input_bin_abs" x-model="bin_abs" @change="pickBin()"><option value="0">-</option>
       <template x-for="b in srcBins"><option :value="b.abs" x-text="`${b.code} (${fmt3(b.qty)} t)`" :selected="b.abs==bin_abs"></option></template></select></div>

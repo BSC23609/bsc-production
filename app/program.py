@@ -66,6 +66,9 @@ def _next_wo(db, prev: WorkOrder, o: WoOutput, step_no: int, step_name: str, pt_
                   so_entry=prev.so_entry, so_num=prev.so_num, so_line=prev.so_line, card_code=prev.card_code,
                   card_name=prev.card_name, coil_no=prev.coil_no, mother_coil=prev.mother_coil,
                   heat_no=prev.heat_no, tc_no=prev.tc_no, planned_qty=r3(o.planned_qty))
+    from .routers.masters import default_machine
+    m = default_machine(db, step_name, n.thick)
+    n.machine_id = m.id if m else None
     n.remarks = (f"Process {step_no}: {step_name}. Input = output of {prev.doc_no} line {o.line_no} "
                  f"({o.item_name or o.item_code}), filled in when process {step_no - 1} is posted.")[:500]
     db.add(n)

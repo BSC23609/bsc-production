@@ -188,3 +188,11 @@ table.t.sub { font-size: 12.5px; }
 .rtabs .cnt { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px;
   background: #e2e8f0; color: #334155; font-size: 12px; text-align: center; }
 .rtabs a.on .cnt { background: #0a2b66; color: #fff; }
+
+/* batch picker: quantity on the left */
+.bprow { display: grid; grid-template-columns: 86px 1fr; gap: 10px; align-items: center; }
+.bpqty { font-weight: 700; color: #0a2b66; text-align: right; font-size: 15px; }
+.bphead { display: grid; grid-template-columns: 86px 1fr; gap: 10px; }
+.bphead span:first-child { text-align: right; }
+.coilopts { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.coilopts select { min-width: 420px; }

@@ -98,3 +98,29 @@ def test_ready_tabs_separate_sales_and_stock_orders(c):
     assert "Stock order STK-" not in r.text
     r = ok(c.get("/ready?tab=stock"), "Stock order STK-", "Prepare stock order")
     assert "SO 28531" not in r.text
+
+
+def test_machines_coil_options_and_output_item(c):
+    from app.db import SessionLocal
+    from app.models import Machine, WorkOrder
+    from tests.conftest import clean_production
+    with SessionLocal() as s:
+        names = {m.name for m in s.query(Machine).all()}
+    assert {"CTL-2", "CTL 6-25 MM", "Shearing"} <= names
+    j = c.get("/api/coil-options", params={"thick": 16, "width": 1500, "grade": "E350"}).json()
+    assert [r["batch"] for r in j] == ["JW-012361", "JW-012362"]                 # oldest first
+    it = c.get("/api/cut-item", params={"thick": 5, "width": 1500, "length": 3000, "grade": "E250"}).json()
+    assert it["code"] == "HRC000000000205"                                       # no 3000 item: the CTL item
+    clean_production()
+    c.post("/sales/stock/new", data={"ln[0][grade]": "E250", "ln[0][thick]": "5", "ln[0][width]": "1500",
+                                     "ln[0][length]": "3000", "ln[0][tons]": "4"})
+    c.post("/sales/push", data={"pick": ["28531:0"]})
+    with SessionLocal() as s:
+        stk = s.query(WorkOrder).filter(WorkOrder.stock_ref.isnot(None)).one()
+        so = s.query(WorkOrder).filter(WorkOrder.so_num == 28531).first()
+        assert stk.outputs[0].item_code == "HRC000000000205" and stk.machine.name == "CTL-2"   # 5 mm
+        assert so.wo_type == "MTO" and stk.wo_type == "MTS"
+        thick_so = so.thick
+        mname = so.machine.name if so.machine else ""
+    assert mname == ("CTL 6-25 MM" if thick_so >= 6 else "CTL-2")
+    r = ok(c.get(f"/wo/{stk.id}/edit"), "Other coils of this size", "Received")

@@ -2,7 +2,7 @@
 {% block content %}
 <div class="head"><div><h1>New stock order</h1>
   <div class="muted">Ask production to cut sizes for stock. Each size goes to Production → Ready for production as a
-  Make to Stock item (coil suggested small to big, oldest first). When it is posted, it shows in Stock order.</div></div></div>
+  Make to Stock item (coil suggested oldest first, FIFO). When it is posted, it shows in Stock order.</div></div></div>
 <form method="post" action="/sales/stock/new" x-data="stkNew()">
 <div class="card">
   <h2>Sizes</h2>

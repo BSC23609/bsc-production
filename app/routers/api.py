@@ -53,9 +53,29 @@ def batches(q: str = "", whs: str = "", item: str = "", user=Depends(current_use
     return _safe(lambda: get_sap().batches(q, whs, item))
 
 
+@router.get("/coil-options")
+def coil_options(thick: float = 0, width: float = 0, grade: str = "", whs: str = "38", user=Depends(current_user)):
+    """Coils of this thickness x width in stock, oldest first (FIFO); same grade first."""
+    def go():
+        from ..calc import coil_order
+        rows = [r for r in get_sap().batches("", whs, "", 500) if not r.get("length") and r["on_hand"] > 0
+                and abs((r.get("thick") or 0) - thick) < 0.01 and abs((r.get("width") or 0) - width) < 0.5]
+        g = (grade or "").upper()
+        same = coil_order([r for r in rows if g and (r.get("grade") or "").upper().startswith(g)])
+        return same + [r for r in coil_order(rows) if r not in same]
+    return _safe(go)
+
+
+@router.get("/cut-item")
+def cut_item(thick: float = 0, width: float = 0, length: float = 0, grade: str = "", user=Depends(current_user)):
+    """The SAP plate / sheet item of this size (CTL item of the same thickness x width when the length has none)."""
+    from .sales import find_cut_item
+    return _safe(lambda: find_cut_item(get_sap(), thick, width, length, grade) or {})
+
+
 @router.get("/fifo-check")
 def fifo_check(item: str, batch: str, whs: str = "", user=Depends(current_user)):
-    """The coil that should be used first for this item in this warehouse (small to big, then oldest), if it is
+    """The coil that should be used first for this item in this warehouse (oldest first, then small to big), if it is
     not the one chosen. Same item code = same size and grade."""
     def go():
         rows = get_sap().batches("", whs, item, 300)

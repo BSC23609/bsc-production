@@ -232,6 +232,17 @@ def find_cut_item(sap, t: float, w: float, ln: float, grade: str) -> dict | None
                             "item_name": r.get("name")})
         if abs(rt - t) < 0.01 and abs(rw - w) < 0.5 and abs(rl - ln) < 0.5:
             hits.append(r)
+    if not hits:   # no item of this exact length: the cut-to-length (CTL) item of the same thickness x width
+        for r in rows:
+            nm = (r.get("name") or "").upper()
+            if "COIL" in nm or "CTL" not in nm:
+                continue
+            rt, rw = float(r.get("thick") or 0), float(r.get("width") or 0)
+            if not (rt and rw):
+                m = __import__("re").search(r"(\d+(?:\.\d+)?)\s*(?:MM)?\s*X\s*(\d+(?:\.\d+)?)\s*X\s*CTL", nm)
+                rt, rw = (float(m.group(1)), float(m.group(2))) if m else (0, 0)
+            if abs(rt - t) < 0.01 and abs(rw - w) < 0.5:
+                hits.append(r)
     hits.sort(key=lambda r: ((r.get("grade") or "").upper() != (grade or "").upper()
                              and (grade or "").upper() not in (r.get("name") or "").upper(), r["code"]))
     return hits[0] if hits else None

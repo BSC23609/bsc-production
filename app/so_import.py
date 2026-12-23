@@ -246,7 +246,7 @@ def match_so_lines(sap, so: dict) -> list[dict]:
 
 
 def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = "38"):
-    """Smallest coil that covers the need (same thickness and width; same grade first); else the biggest one."""
+    """Oldest coil (FIFO) that covers the need (same thickness and width; same grade first); else the biggest one."""
     try:
         rows = sap.batches("", coil_whs, "", 500)
     except Exception:
@@ -257,9 +257,9 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
         return None, []
     g = (grade or "").upper()
     same = [r for r in cands if g and (r.get("grade") or "").upper().startswith(g)]
-    pool = coil_order(same or cands)          # small to big, then oldest first (FIFO)
+    pool = coil_order(same or cands)          # oldest first (FIFO), then small to big
     enough = [r for r in pool if r["on_hand"] >= need]
-    pick = enough[0] if enough else pool[-1]
+    pick = enough[0] if enough else max(pool, key=lambda r: r["on_hand"])
     return pick, coil_order(cands)
 
 
@@ -298,7 +298,7 @@ def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
 
 
 def split_over_coils(g: dict, cands: list[dict]) -> list[dict]:
-    """One coil is not enough: share the pieces over several coils (same grade first; then small to big and oldest
+    """One coil is not enough: share the pieces over several coils (same grade first; then oldest first and small to big
     first, so part coils are used up), one draft per coil. Pieces are whole; each weighs what the SO line says."""
     gr = (g["grade"] or "").upper()
     coils = sorted(cands, key=lambda r: (not (r.get("grade") or "").upper().startswith(gr), coil_order_key(r)))
