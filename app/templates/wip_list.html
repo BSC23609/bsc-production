@@ -9,7 +9,7 @@
 {% for w in rows %}<tr class="{{ 'newrow' if new and w.id == new }}"><td><a href="/wip/{{ w.id }}">{{ w.doc_no }}</a></td><td>{{ w.wip_date|dt }}</td><td><a href="/wo/{{ w.wo_id }}">{{ w.wo.doc_no }}</a></td>
   <td>{{ w.input_batch }}</td><td class="n">{{ w.input_qty|qty }}</td>
   <td class="n">{{ (w.outputs|selectattr('kind','equalto','good')|sum(attribute='qty'))|qty }}</td>
-  <td>{{ w.gi_num or '' }}</td><td>{{ w.gr_num or '' }}</td><td><span class="st {{ 's-amber' if w.status == 'Draft' else STATUS_CLASS[w.status] }}">{{ w.status|wst }}</span></td></tr>
+  <td>{{ w.gi_num or '' }}</td><td>{{ w.gr_num or '' }}</td><td>{% if w.status == 'Draft' %}<a class="btn small execbtn" href="/wip/{{ w.id }}/edit" title="Open to enter actual quantities">▶ Execute</a>{% else %}<span class="st {{ STATUS_CLASS[w.status] }}">{{ w.status|wst }}</span>{% endif %}</td></tr>
 {% else %}<tr><td colspan="9" class="muted">No entries.</td></tr>{% endfor %}
 </table></div>
 {% endblock %}
