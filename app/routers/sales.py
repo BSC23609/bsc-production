@@ -248,7 +248,7 @@ def stock_order_new(request: Request, user=Depends(need("plan"))):
 
 @router.post("/stock/new")
 async def stock_order_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
-    from ..calc import line_weight, r3
+    from ..calc import r3
     from ..config import settings
     from ..db import next_no
     from ..web import back, form_rows
@@ -261,16 +261,14 @@ async def stock_order_save(request: Request, user=Depends(need("plan")), db: Ses
             except ValueError:
                 return 0.0
         t, w, ln, pcs, tons = num("thick"), num("width"), num("length"), int(num("pcs")), num("tons")
-        if not (t and w and ln and (pcs or tons)):
+        if not (t and w and ln and tons):
             continue
-        if not tons:
-            tons = line_weight(t, w, ln, pcs, settings.density)
-        if not pcs:
+        if not pcs:   # Sales give tons; pieces worked out from the size for the work order
             pcs = round(tons * 1e9 / (t * w * ln * settings.density))
         rows.append({"grade": (r.get("grade") or "").strip().upper(), "thick": t, "width": w, "length": ln,
                      "pcs": pcs, "tons": r3(tons)})
     if not rows:
-        flash(request, "Enter at least one size: thickness, width, length and pieces (or tons).", "err")
+        flash(request, "Enter at least one size: thickness, width, length and tons.", "err")
         return back("/sales/stock/new")
     sap = get_sap()
     ref = next_no(db, "STK")

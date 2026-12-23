@@ -48,9 +48,10 @@ def test_new_stock_order_goes_to_ready_for_production(c):
     from app.models import WorkOrder
     from tests.conftest import clean_production, wo_form_data
     clean_production()
-    ok(c.get("/sales/stock/new"), "New stock order", "Send to production")
+    r = ok(c.get("/sales/stock/new"), "New stock order", "Send to production")
+    assert "Pieces" not in r.text and "[pcs]" not in r.text
     r = c.post("/sales/stock/new", data={"ln[0][grade]": "E250", "ln[0][thick]": "5.8", "ln[0][width]": "1250",
-                                         "ln[0][length]": "2500", "ln[0][pcs]": "40",
+                                         "ln[0][length]": "2500", "ln[0][tons]": "5.728",
                                          "ln[1][grade]": "E250", "ln[1][thick]": "12", "ln[1][width]": "1250",
                                          "ln[1][length]": "2500", "ln[1][tons]": "5",
                                          "ln[2][thick]": "", "remarks": "January sizes"}, follow_redirects=True)
@@ -60,7 +61,7 @@ def test_new_stock_order_goes_to_ready_for_production(c):
         assert len(wos) == 2 and all(w.status == "Ready" and w.wo_type == "MTS" and w.card_name == "STOCK" for w in wos)
         ref = wos[0].stock_ref
         o1, o2 = wos[0].outputs[0], wos[1].outputs[0]
-        assert o1.item_code == "HRC000000000201" and int(o1.planned_pcs) == 40 and abs(o1.planned_qty - 5.728) < 0.01
+        assert o1.item_code == "HRC000000000201" and int(o1.planned_pcs) == 40 and abs(o1.planned_qty - 5.728) < 0.001
         assert o2.item_code == "HRC000000000208" and int(o2.planned_pcs) == 17 and o2.planned_qty == 5
         assert wos[0].input_batch == "JW-012340"            # 5.8 x 1250 coil suggested
         ids = [w.id for w in wos]

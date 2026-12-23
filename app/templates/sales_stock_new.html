@@ -8,7 +8,7 @@
   <h2>Sizes</h2>
   <div class="small muted" style="margin-bottom:6px">Grade list: all grades on HR and structural items in SAP ({{ grades|length }}).</div>
   <table class="t">
-    <tr><th>#</th><th>Grade</th><th>Thick (mm)</th><th>Width (mm)</th><th>Length (mm)</th><th>Pieces</th><th class="n">Est. t</th><th>Tons</th><th></th></tr>
+    <tr><th>#</th><th>Grade</th><th>Thick (mm)</th><th>Width (mm)</th><th>Length (mm)</th><th>Tons</th><th></th></tr>
     <template x-for="(r, i) in rows" :key="i">
       <tr><td x-text="i + 1"></td>
         <td><select :name="`ln[${i}][grade]`" x-model="r.grade" style="width:120px">
@@ -16,16 +16,14 @@
         <td><input :name="`ln[${i}][thick]`" x-model="r.thick" inputmode="decimal" style="width:80px" required></td>
         <td><input :name="`ln[${i}][width]`" x-model="r.width" inputmode="decimal" style="width:90px" required></td>
         <td><input :name="`ln[${i}][length]`" x-model="r.length" inputmode="decimal" style="width:90px" required></td>
-        <td><input :name="`ln[${i}][pcs]`" x-model="r.pcs" inputmode="numeric" style="width:80px"></td>
-        <td class="n" x-text="fmt3(est(r))"></td>
-        <td><input :name="`ln[${i}][tons]`" x-model="r.tons" inputmode="decimal" style="width:90px" :placeholder="fmt3(est(r))"></td>
+        <td><input :name="`ln[${i}][tons]`" x-model="r.tons" inputmode="decimal" style="width:100px" required></td>
         <td><button type="button" class="btn sm sec" @click="rows.splice(i, 1)" x-show="rows.length > 1">x</button></td></tr>
     </template>
-    <tr class="tot"><td colspan="5">Total</td><td x-text="rows.reduce((s, r) => s + (+r.pcs || 0), 0)"></td><td></td>
-      <td class="n"><b x-text="fmt3(rows.reduce((s, r) => s + (+r.tons || est(r)), 0))"></b></td><td></td></tr>
+    <tr class="tot"><td colspan="5">Total</td>
+      <td><b x-text="fmt3(rows.reduce((s, r) => s + (+r.tons || 0), 0))"></b> t</td><td></td></tr>
   </table>
   <div style="margin-top:8px"><button type="button" class="btn sm sec" @click="rows.push({grade: rows[rows.length - 1].grade})">+ Add size</button>
-    <span class="small muted">Tons left blank = weight by size (thick × width × length × pieces × 7.9).</span></div>
+    <span class="small muted">Production works out the pieces from the tons and the size.</span></div>
   <div style="margin-top:12px"><label>Remarks</label><input name="remarks" placeholder="e.g. regular moving sizes for January"></div>
 </div>
 <div class="actions"><button class="btn">Send to production</button><a class="btn sec" href="/sales/stock">Back</a></div>
@@ -34,7 +32,6 @@
 function stkNew() {
   return {
     rows: [{grade: {{ ('E250' if 'E250' in grades else grades[0])|tojson }}}],
-    est(r) { return lineWt(r.thick, r.width, r.length, r.pcs, window.DENSITY); },
   };
 }
 </script>
