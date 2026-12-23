@@ -22,7 +22,7 @@ th { font-weight: 700; background: #f2f2f2; }
 <body>
 <div class="bar">
   <button onclick="window.print()">Print</button>
-  {% if wip %}<a href="/wip/{{ wip.id }}/edit">Go to WIP / completion ({{ wip.doc_no }} · Execute)</a>{% else %}<a href="/wip">Go to WIP / completion</a>{% endif %}
+  {% if wip %}<a href="/wip/{{ wip.id }}/edit">Go to WIP / completion ({{ wip.doc_no }} · Execute)</a>{% else %}<a href="/wip?new={{ wip.id if wip else '' }}">Go to WIP / completion</a>{% endif %}
   {% if nxt %}<a class="sec" href="/wo/{{ nxt.id }}/edit">Next item: {{ nxt.doc_no }}</a>{% endif %}
   <a class="sec" href="/wo/{{ wo.id }}">Work order {{ wo.doc_no }}</a>
 </div>
@@ -57,5 +57,11 @@ th { font-weight: 700; background: #f2f2f2; }
     <tr><td colspan="4" style="height:40px">Remarks: {{ wo.prog_remarks or '' }}</td></tr>
   </table>
 </div>
-{% if auto %}<script>window.addEventListener("load", () => setTimeout(() => window.print(), 300));</script>{% endif %}
+{% if auto %}<script>
+/* print, then (when the print screen closes) open WIP / completion, where this program waits with status Execute */
+let gone = false;
+function toWip() { if (gone) return; gone = true; location.href = "/wip?new={{ wip.id if wip else '' }}"; }
+window.addEventListener("afterprint", () => setTimeout(toWip, 200));
+window.addEventListener("load", () => setTimeout(() => { window.print(); setTimeout(toWip, 800); }, 300));
+</script>{% endif %}
 </body></html>

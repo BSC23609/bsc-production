@@ -758,7 +758,11 @@ def wip_list(request: Request, user=Depends(current_user), db: Session = Depends
     if q:
         like = f"%{q}%"
         s = s.where(or_(Wip.doc_no.like(like), Wip.input_batch.like(like)))
-    return render(request, "wip_list.html", user, rows=db.execute(s).scalars().all(), status=st, q=q)
+    new = fint(request.query_params.get("new"))
+    if new:
+        flash(request, "Cutting program printed. It is waiting here with status Execute: open it to enter the actual "
+                       "quantities and post to SAP.")
+    return render(request, "wip_list.html", user, rows=db.execute(s).scalars().all(), status=st, q=q, new=new)
 
 
 @router.post("/wip/new")
