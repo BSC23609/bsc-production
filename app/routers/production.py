@@ -84,6 +84,7 @@ def _wo_json(wo):
         return {"wo_type": "MTS", "outputs": [], "stages": []}
     return {
         "wo_type": wo.wo_type,
+        "size": {"thick": wo.thick, "width": wo.width, "grade": wo.grade},
         "input": {"item_code": wo.input_item, "item_name": wo.input_item_name, "batch": wo.input_batch,
                   "abs_entry": wo.input_batch_abs, "whs": wo.input_whs, "coil_no": wo.coil_no,
                   "mother_coil": wo.mother_coil, "heat_no": wo.heat_no, "tc_no": wo.tc_no, "grade": wo.grade,

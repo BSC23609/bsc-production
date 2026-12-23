@@ -246,7 +246,8 @@ def match_so_lines(sap, so: dict) -> list[dict]:
 
 
 def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = "38"):
-    """Oldest coil (FIFO) that covers the need (same thickness and width; same grade first); else the biggest one."""
+    """The oldest coil in stock (FIFO) of the same thickness and width, same grade first. If it does not cover the
+    order the caller warns (or shares the order over several coils, oldest first)."""
     try:
         rows = sap.batches("", coil_whs, "", 500)
     except Exception:
@@ -258,8 +259,7 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
     g = (grade or "").upper()
     same = [r for r in cands if g and (r.get("grade") or "").upper().startswith(g)]
     pool = coil_order(same or cands)          # oldest first (FIFO), then small to big
-    enough = [r for r in pool if r["on_hand"] >= need]
-    pick = enough[0] if enough else max(pool, key=lambda r: r["on_hand"])
+    pick = pool[0]
     return pick, coil_order(cands)
 
 

@@ -54,13 +54,18 @@
       <span class="fifo" x-show="coilOpts.length && coilOpts[0].batch === input.batch">FIFO 1st</span>
     </div>
   </template>
-  <div class="coilopts" x-show="input && coilOpts.length > 1">
-    <label style="margin:0">Other coils of this size (oldest first)</label>
-    <select @change="pickCoilOpt($event.target.value); $event.target.value = ''">
-      <option value="" x-text="`Change coil… (${coilOpts.length} of this size in stock)`"></option>
-      <template x-for="c in coilOpts"><option :value="c.batch" :disabled="c.batch === input.batch"
-        x-text="`${fmt3(c.on_hand)} t | ${c.batch} | in ${c.in_date || '-'}` + (c.in_date ? ` (${ageDays(c.in_date)} d)` : '') + ` | ${c.grade} | coil ${c.coil_no || '-'}` + (c.batch === input.batch ? '  ← selected' : '')"></option></template>
-    </select>
+  <div class="coilsug" x-show="coilOpts.length">
+    <div class="coilsug-h">Suggested coils of this size: oldest first (FIFO). Click one to use it.</div>
+    <template x-for="(c, k) in coilOpts.slice(0, 8)" :key="c.batch">
+      <div class="coilcard" :class="{on: input && input.batch === c.batch}" @click="pickCoilOpt(c.batch)">
+        <div class="cq" x-text="fmt3(c.on_hand)"></div><div class="cu">t</div>
+        <div class="cb"><b x-text="c.batch"></b> <span class="fifo" x-show="k === 0">FIFO 1st</span>
+          <span class="selt" x-show="input && input.batch === c.batch">✓ Selected</span><br>
+          <span class="small muted" x-text="(c.in_date ? `Received ${c.in_date} (${ageDays(c.in_date)} d)` : 'Received date not known') + ` | ${c.grade} ${c.thick} x ${c.width} | coil ${c.coil_no || '-'}`"></span>
+          <span class="small bad-t" x-show="needT() && c.on_hand < needT()" x-text="` | ${fmt3(needT() - c.on_hand)} t short of the order`"></span></div>
+      </div>
+    </template>
+    <div class="small muted" x-show="coilOpts.length > 8" x-text="`${coilOpts.length - 8} more: search them in the Batch box above.`"></div>
   </div>
   <div class="grid g4" style="margin-top:12px" x-show="input">
     <div><label>Bin</label><select name="input_bin_abs" x-model="bin_abs" @change="pickBin()"><option value="0">-</option>

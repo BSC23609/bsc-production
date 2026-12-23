@@ -123,7 +123,7 @@ def test_machines_coil_options_and_output_item(c):
         thick_so = so.thick
         mname = so.machine.name if so.machine else ""
     assert mname == ("CTL 6-25 MM" if thick_so >= 6 else "CTL-2")
-    r = ok(c.get(f"/wo/{stk.id}/edit"), "Other coils of this size", "Received")
+    r = ok(c.get(f"/wo/{stk.id}/edit"), "Suggested coils of this size", "oldest first (FIFO)", "Received")
 
 
 def test_edit_item_without_machine_suggests_one(c):
@@ -142,3 +142,15 @@ def test_edit_item_without_machine_suggests_one(c):
     r = ok(c.get(f"/wo/{wid}/edit"), "Machine")
     assert f'<option value="{want}" selected' in r.text
     ok(c.get("/wo/new"))
+
+
+def test_suggested_coil_is_always_the_oldest():
+    """Coils from 2, 3 and 4 Dec: the 2 Dec one is suggested even when it is smaller than the order."""
+    from app.so_import import pick_coil
+
+    class S:
+        def batches(self, q, whs, item, limit):
+            return [{"batch": b, "thick": 5, "width": 1500, "length": 0, "grade": "E250", "on_hand": t, "in_date": d}
+                    for b, t, d in [("C4", 20.0, "2026-12-04"), ("C2", 3.0, "2026-12-02"), ("C3", 15.0, "2026-12-03")]]
+    pick, cands = pick_coil(S(), 5, 1500, "E250", 10)
+    assert pick["batch"] == "C2" and [c["batch"] for c in cands] == ["C2", "C3", "C4"]
