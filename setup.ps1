@@ -44,12 +44,12 @@ if (-not (Test-Path "config.ini")) {
 & ".venv\Scripts\python.exe" -c "from app.db import init_db; init_db(); print('App database ready')"
 if ($LASTEXITCODE -ne 0) { Write-Host "Could not reach the app database in config.ini [appdb]" -ForegroundColor Red; exit 1 }
 
-# 5. Scheduled task: start at boot, restart if it stops, never time out
+# 5. Scheduled task: start at boot, restart if it stops, never time out, below-normal priority (SAP and SQL first)
 $TaskName = "BSC Production App"
 $action = New-ScheduledTaskAction -Execute "$App\start_server.bat" -WorkingDirectory $App
 $trigger = New-ScheduledTaskTrigger -AtStartup
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
-    -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+    -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 7 -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
