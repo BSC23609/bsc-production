@@ -200,7 +200,7 @@ table.t.sub { font-size: 12.5px; }
 /* suggested coils (oldest first), click to select */
 .coilsug { margin-top: 10px; }
 .coilsug-h { font-size: 12.5px; color: #475569; margin-bottom: 6px; }
-.coilcard { display: grid; grid-template-columns: 22px 80px 18px 1fr; gap: 8px; align-items: center; padding: 8px 12px;
+.coilcard { display: grid; grid-template-columns: 22px 80px 18px 110px 1fr; gap: 8px; align-items: center; padding: 8px 12px;
   border: 1px solid #d5dde8; border-radius: 8px; margin-bottom: 6px; cursor: pointer; background: #fff; }
 .coilcard:hover { border-color: #0a2b66; background: #f4f7fb; }
 .coilcard.on { border: 2px solid #0a2b66; background: #eef3fb; }
@@ -209,3 +209,4 @@ table.t.sub { font-size: 12.5px; }
 .selt { color: #047857; font-weight: 600; font-size: 12px; margin-left: 6px; }
 
 .cchk { width: 18px; height: 18px; accent-color: #0a2b66; cursor: pointer; margin: 0; }
+.coilcard .cd b { color: #1e1d1d; font-size: 14px; }

@@ -60,8 +60,11 @@
       <div class="coilcard" :class="{on: input && input.batch === c.batch}" @click="pickCoilOpt(c.batch)">
         <input type="checkbox" class="cchk" :checked="input && input.batch === c.batch" @click.prevent="pickCoilOpt(c.batch)" :aria-label="`Use coil ${c.batch}`">
         <div class="cq" x-text="fmt3(c.on_hand)"></div><div class="cu">t</div>
-        <div class="cb"><b x-text="c.batch"></b> <span class="fifo" x-show="k === 0">FIFO 1st</span><br>
-          <span class="small muted" x-text="(c.in_date ? `Received ${c.in_date} (${ageDays(c.in_date)} d)` : 'Received date not known') + ` | ${c.grade} ${c.thick} x ${c.width} | coil ${c.coil_no || '-'}`"></span>
+        <div class="cd"><b x-text="c.in_date ? c.in_date.split('-').reverse().join('-') : '-'"></b><br>
+          <span class="small muted" x-text="c.in_date ? `${ageDays(c.in_date)} days` : 'date not known'"></span></div>
+        <div class="cb"><b x-text="c.batch"></b> <span class="fifo" x-show="k === 0">FIFO 1st</span>
+          <span class="small muted" x-text="`#${k + 1}`"></span><br>
+          <span class="small muted" x-text="`${c.grade} ${c.thick} x ${c.width} | coil ${c.coil_no || '-'} | bin ${c.bin || ''}`.replace(/ \| bin $/, '')"></span>
           <span class="small bad-t" x-show="needT() && c.on_hand < needT()" x-text="` | ${fmt3(needT() - c.on_hand)} t short of the order`"></span></div>
       </div>
     </template>

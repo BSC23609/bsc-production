@@ -113,6 +113,20 @@ def _seed_batches():
         heat="H41330", tc="TC/SAIL/88430")
     add("HR000000000147", "JW-012362", "38", "38-B-SHED-B2", 25.150, 70100.0, "2620161 / NF078171", "E350", 16, 1500,
         heat="H41331", tc="TC/SAIL/88431")
+    # more coils of the sample-order sizes, received on different days, so the FIFO list has something to order
+    extra = [("HR000000000143", "3", "1500", ["2026-12-13", "2026-12-15", "2026-12-18"], [9.85, 17.32, 12.06]),
+             ("HR000000000140", "5.8", "1250", ["2026-12-14", "2026-12-16", "2026-12-19"], [21.40, 11.75, 19.66]),
+             ("HR000000000142", "4.8", "1250", ["2026-12-12", "2026-12-17"], [14.95, 22.10]),
+             ("HR000000000141", "7.8", "1250", ["2026-12-15", "2026-12-18"], [12.44, 24.03]),
+             ("HR000000000144", "5", "1500", ["2026-12-13", "2026-12-16", "2026-12-19"], [16.20, 8.74, 20.31]),
+             ("HR000000000145", "8", "1250", ["2026-12-14", "2026-12-17"], [18.62, 13.09]),
+             ("HR000000000146", "12", "1250", ["2026-12-15", "2026-12-18"], [23.48, 15.37])]
+    n = 400
+    for item, t, w, dates, qtys in extra:
+        for d, q in zip(dates, qtys):
+            n += 1
+            add(item, f"JW-012{n}", "38", "38-B-SHED-B2" if n % 2 else "38-A-SHED-A1", q, 63300.0,
+                f"26{n}0 / NF079{n}", "E250", float(t), float(w), heat=f"H41{n}", tc=f"TC/SAIL/89{n}", in_date=d)
     # cut stock already made (plates / sheets in the Chennai warehouse), for Sales > Stock order
     for item, batch, binc, qty, coil, grade, t, w, l, pcs in [
         ("HRC000000000201", "JW-012240-C", "11-A-SHED-A1", 4.428, "2619580 / NF077690", "E250", 5.8, 1250, 2500, 31),
@@ -130,7 +144,7 @@ def _seed_batches():
     return b
 
 
-SEED_VER = 4   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 5   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):
