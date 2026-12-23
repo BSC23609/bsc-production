@@ -248,12 +248,14 @@ def match_so_lines(sap, so: dict) -> list[dict]:
 def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = "38"):
     """The oldest coil in stock (FIFO) of the same thickness and width, same grade first. If it does not cover the
     order the caller warns (or shares the order over several coils, oldest first)."""
+    from .calc import is_coil, same_size
+    if not t or not w:                       # size not known: suggest nothing rather than a wrong coil
+        return None, []
     try:
-        rows = sap.batches("", coil_whs, "", 500)
+        rows = sap.batches("COIL", coil_whs, "", 5000)
     except Exception:
         return None, []
-    cands = [r for r in rows if not r.get("length") and abs((r.get("thick") or 0) - t) < 0.01
-             and abs((r.get("width") or 0) - w) < 0.5 and r.get("on_hand", 0) > 0]
+    cands = [r for r in rows if is_coil(r) and same_size(r, t, w) and r.get("on_hand", 0) > 0]
     if not cands:
         return None, []
     g = (grade or "").upper()

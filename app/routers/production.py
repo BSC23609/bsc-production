@@ -315,6 +315,10 @@ def ready_list(request: Request, q: str = "", so: int = 0, tab: str = "", user=D
         s = s.where(or_(WorkOrder.doc_no.like(like), WorkOrder.card_name.like(like), WorkOrder.remarks.like(like),
                         WorkOrder.input_batch.like(like), WorkOrder.stock_ref.like(like)))
     rows = db.execute(s).scalars().all()
+    try:
+        _fix_wrong_coils(db, rows)
+    except Exception:
+        db.rollback()
     groups: dict = {}
     for w in rows:
         g = groups.setdefault(w.so_num or w.stock_ref or 0, {"so_num": w.so_num, "stock_ref": w.stock_ref,
@@ -347,6 +351,54 @@ def _save_so_file(db, wo_id: int, data: bytes, filename: str, username: str):
         pass  # the drafts matter more than the copy of the file
 
 
+def _set_coil(wo, sap, coil):
+    """Put this SAP coil batch on the work order (or clear the coil when None)."""
+    if not coil:
+        wo.input_item = wo.input_batch = wo.input_whs = ""
+        wo.input_item_name, wo.input_batch_abs, wo.input_bin_abs, wo.input_bin_code = "", 0, 0, ""
+        wo.coil_no = wo.mother_coil = wo.heat_no = wo.tc_no = ""
+        return
+    wo.input_item, wo.input_item_name = coil["item_code"], (coil.get("item_name") or "")[:200]
+    wo.input_batch, wo.input_batch_abs, wo.input_whs = coil["batch"], coil.get("abs_entry") or 0, coil["whs"]
+    try:
+        bins = sap.batch_bins(coil.get("abs_entry") or 0, coil["whs"])
+    except Exception:
+        bins = []
+    if bins:
+        b = max(bins, key=lambda x: x.get("qty") or 0)
+        wo.input_bin_abs, wo.input_bin_code = b["abs"], b["code"]
+    wo.coil_no, wo.mother_coil = (coil.get("coil_no") or "")[:100], (coil.get("mother_coil") or "")[:60]
+    wo.heat_no, wo.tc_no = (coil.get("heat_no") or "")[:60], (coil.get("tc_no") or "")[:100]
+
+
+def _fix_wrong_coils(db, rows) -> int:
+    """Items pushed earlier whose suggested coil is not a coil of the item's size get the right coil (oldest of that
+    size, customer warehouse rule applied), or none."""
+    from ..calc import size_from_name, is_coil
+    from ..config import coil_whs_for
+    from ..so_import import pick_coil
+    bad = []
+    for w in rows:
+        if not w.input_batch:
+            continue
+        t, wd, _l = size_from_name(w.input_item_name or "")
+        if not is_coil({"item_name": w.input_item_name, "length": _l}) or (t and wd and (
+                abs(t - (w.thick or 0)) >= 0.01 or abs(wd - (w.width or 0)) >= 0.5)) or not w.thick or not w.width:
+            bad.append(w)
+    if not bad:
+        return 0
+    sap = get_sap()
+    cache: dict = {}
+    for w in bad:
+        whs, _own = coil_whs_for(w.card_name)
+        key = (w.thick, w.width, w.grade, whs)
+        if key not in cache:
+            cache[key] = pick_coil(sap, w.thick or 0, w.width or 0, w.grade or "", w.planned_qty or 0, whs)[0]
+        _set_coil(w, sap, cache[key])
+    db.commit()
+    return len(bad)
+
+
 def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> WorkOrder:
     coil = g["coil"]
     first_sl = next((ln["sap_line"] for ln in g["lines"] if ln.get("sap_line")), None)
@@ -354,17 +406,7 @@ def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> W
     wo = WorkOrder(doc_no=next_no(db, "RFP"), wo_type="MTO", status="Ready", plant=settings.plant,
                    created_by=user.username, input_item="", input_batch="", input_whs="")
     if coil:
-        wo.input_item, wo.input_item_name = coil["item_code"], (coil.get("item_name") or "")[:200]
-        wo.input_batch, wo.input_batch_abs, wo.input_whs = coil["batch"], coil.get("abs_entry") or 0, coil["whs"]
-        try:
-            bins = sap.batch_bins(coil.get("abs_entry") or 0, coil["whs"])
-        except Exception:
-            bins = []
-        if bins:
-            b = max(bins, key=lambda x: x.get("qty") or 0)
-            wo.input_bin_abs, wo.input_bin_code = b["abs"], b["code"]
-        wo.coil_no, wo.mother_coil = (coil.get("coil_no") or "")[:100], (coil.get("mother_coil") or "")[:60]
-        wo.heat_no, wo.tc_no = (coil.get("heat_no") or "")[:60], (coil.get("tc_no") or "")[:100]
+        _set_coil(wo, sap, coil)
     wo.grade, wo.thick, wo.width = g["grade"], g["thick"], g["width"]
     wo.planned_qty = r3(g["need"])
     wo.process_type_id = ctl_id

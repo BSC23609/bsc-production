@@ -96,3 +96,29 @@ def coil_order_key(b: dict):
 
 def coil_order(rows: list[dict]) -> list[dict]:
     return sorted(rows, key=coil_order_key)
+
+
+_NAME_SIZE = __import__("re").compile(
+    r"(\d+(?:\.\d+)?)\s*(?:MM)?\s*[X×*]\s*(\d{2,4}(?:\.\d+)?)(?:\s*(?:MM)?\s*[X×*]\s*(\d{3,5}|CTL))?", 2)
+
+
+def size_from_name(name: str) -> tuple[float, float, float]:
+    """Thickness, width, length from an item name such as 'SAIL HR COIL 3MMX1500/E250' or
+    'HR PLATE 10X1250X2500XE250'. Length 0 for coils / CTL."""
+    m = _NAME_SIZE.search(name or "")
+    if not m:
+        return 0.0, 0.0, 0.0
+    t, w = float(m.group(1)), float(m.group(2))
+    l = float(m.group(3)) if m.group(3) and m.group(3).upper() != "CTL" else 0.0
+    if t > 100 or w < 20:        # not a thickness x width pair
+        return 0.0, 0.0, 0.0
+    return t, w, l
+
+
+def is_coil(row: dict) -> bool:
+    """A mother coil batch: the item is a COIL (plates/sheets with empty length fields are not coils)."""
+    return "COIL" in (row.get("item_name") or "").upper() and not row.get("length")
+
+
+def same_size(row: dict, t: float, w: float) -> bool:
+    return bool(t and w) and abs((row.get("thick") or 0) - t) < 0.01 and abs((row.get("width") or 0) - w) < 0.5

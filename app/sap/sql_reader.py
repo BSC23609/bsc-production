@@ -24,6 +24,17 @@ BATCH_FROM = """
 
 def _batch_row(r: dict) -> dict:
     on_hand_total = float(r.get("RecQty") or 0) - float(r.get("QuantOut") or 0)
+    row = _batch_row_raw(r, on_hand_total)
+    if not row["thick"] or not row["width"]:      # batch fields empty: take the size from the item name
+        from ..calc import size_from_name
+        t, w, l = size_from_name(row["item_name"])
+        row["thick"] = row["thick"] or t
+        row["width"] = row["width"] or w
+        row["length"] = row["length"] or l
+    return row
+
+
+def _batch_row_raw(r: dict, on_hand_total: float) -> dict:
     return {
         "item_code": r["ItemCode"], "item_name": r.get("ItemName") or "",
         "batch": r["Batch"], "abs_entry": int(r["AbsEntry"]), "whs": r["WhsCode"],

@@ -58,8 +58,9 @@ def coil_options(thick: float = 0, width: float = 0, grade: str = "", whs: str =
     """Coils of this thickness x width in stock, oldest first (FIFO); same grade first."""
     def go():
         from ..calc import coil_order
-        rows = [r for r in get_sap().batches("", whs, "", 500) if not r.get("length") and r["on_hand"] > 0
-                and abs((r.get("thick") or 0) - thick) < 0.01 and abs((r.get("width") or 0) - width) < 0.5]
+        from ..calc import is_coil, same_size
+        rows = [r for r in get_sap().batches("COIL", whs, "", 5000) if is_coil(r) and r["on_hand"] > 0
+                and same_size(r, thick, width)]
         g = (grade or "").upper()
         same = coil_order([r for r in rows if g and (r.get("grade") or "").upper().startswith(g)])
         return same + [r for r in coil_order(rows) if r not in same]

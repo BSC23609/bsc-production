@@ -32,3 +32,43 @@ def test_wo_form_locks_warehouse_for_wheels_india(client_admin=None):
     except AttributeError:
         return   # full object needed beyond the coil fields; the rule itself is covered above
     assert d["coil_whs"] == "45" and d["coil_lock"] is True
+
+
+def test_no_wrong_coil_when_size_unknown_or_plate():
+    """Plates with empty length fields are not coils, and an SO line without a size gets no suggestion."""
+    class S:
+        def batches(self, q, whs, item, limit):
+            return [{"batch": "P1", "item_name": "HR PLATE 5X1500X2500XE250", "thick": 5, "width": 1500, "length": 0,
+                     "grade": "E250", "on_hand": 9, "in_date": "2026-11-01"},
+                    {"batch": "X0", "item_name": "SAIL HR COIL", "thick": 0, "width": 0, "length": 0,
+                     "grade": "", "on_hand": 9, "in_date": "2026-10-01"},
+                    {"batch": "C1", "item_name": "SAIL HR COIL 5MMX1500/E250", "thick": 5, "width": 1500, "length": 0,
+                     "grade": "E250", "on_hand": 20, "in_date": "2026-12-01"}]
+    pick, cands = pick_coil(S(), 5, 1500, "E250", 10)
+    assert pick["batch"] == "C1" and [c["batch"] for c in cands] == ["C1"]
+    assert pick_coil(S(), 0, 0, "", 10) == (None, [])
+
+
+def test_size_from_item_name_when_batch_fields_empty():
+    from app.sap.sql_reader import _batch_row
+    r = _batch_row({"ItemCode": "HR1", "ItemName": "SAIL HR COIL 5.8MMX1250/E250", "Batch": "B", "AbsEntry": 1,
+                    "WhsCode": "38", "OnHand": 10, "RecQty": 10, "QuantOut": 0})
+    assert (r["thick"], r["width"], r["length"]) == (5.8, 1250.0, 0.0)
+
+
+def test_ready_list_replaces_wrong_coil():
+    """An item pushed with a plate batch as its 'coil' gets the right coil of its size when Ready is opened."""
+    from app.db import SessionLocal
+    from app.models import WorkOrder
+    from app.routers.production import _fix_wrong_coils
+    db = SessionLocal()
+    try:
+        w = WorkOrder(doc_no="RFP-T-1", wo_type="MTO", status="Ready", plant="CHENNAI", created_by="t",
+                      thick=3, width=1500, grade="E250", planned_qty=5, card_name="X",
+                      input_item="HRC1", input_item_name="HR PLATE 10X1250X2500XE250", input_batch="JW-WRONG", input_whs="11")
+        db.add(w); db.commit()
+        assert _fix_wrong_coils(db, [w]) == 1
+        assert "COIL" in w.input_item_name and w.input_whs == "38" and w.input_batch != "JW-WRONG"
+        db.delete(w); db.commit()
+    finally:
+        db.close()

@@ -150,7 +150,7 @@ def test_suggested_coil_is_always_the_oldest():
 
     class S:
         def batches(self, q, whs, item, limit):
-            return [{"batch": b, "thick": 5, "width": 1500, "length": 0, "grade": "E250", "on_hand": t, "in_date": d}
+            return [{"batch": b, "item_name": "HR COIL 5X1500", "thick": 5, "width": 1500, "length": 0, "grade": "E250", "on_hand": t, "in_date": d}
                     for b, t, d in [("C4", 20.0, "2026-12-04"), ("C2", 3.0, "2026-12-02"), ("C3", 15.0, "2026-12-03")]]
     pick, cands = pick_coil(S(), 5, 1500, "E250", 10)
     assert pick["batch"] == "C2" and [c["batch"] for c in cands] == ["C2", "C3", "C4"]
