@@ -186,11 +186,11 @@ The server sits in the CtrlS data centre, so until stage 4 the app opens only in
 
 ## Going live
 
-1. Point `config.ini` at a **test copy** of the company first (restore BSC_FINAL as TESTBCS_211226, set
-   `database` and `company_db` to TESTBCS_211226), `mode = live`.
+1. Point `config.ini` at a **test copy** of the company first (restore BSC_FINAL as TestBSC_211226, set
+   `database` and `company_db` to TestBSC_211226), `mode = live`.
 2. Run `.venv\Scripts\python.exe -m app.check_sap` - read-only check of every query, the Service Layer login,
    the scrap/end-cut items and the offset account. Posts nothing.
-3. Enter a few real jobs on TESTBCS_211226 and compare the GI/GR with what SMS posts for the same coils.
+3. Enter a few real jobs on TestBSC_211226 and compare the GI/GR with what SMS posts for the same coils.
 4. Switch `database` / `company_db` to BSC_FINAL, restart the task (`Restart-ScheduledTask` or re-run setup.ps1).
 5. Cut over one line at a time; finish open SMS schedules in SMS.
 
