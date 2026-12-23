@@ -18,7 +18,8 @@
 <header class="top">
   <a class="brand" href="/"><img src="/static/img/bsc-logo.png" alt="Bharat Steel (Chennai) Pvt. Ltd."></a>
   <span class="appname">Production<small>{{ settings.plant|title }}</small></span>
-  {% if demo %}<span class="demo-badge" title="Postings go to sample data, not to SAP">DEMO DATA, NOT SAP</span>{% endif %}
+  {% if demo %}<span class="demo-badge" title="Postings go to sample data, not to SAP">DEMO DATA, NOT SAP</span>
+  {% elif 'TEST' in (settings.sql_database or '')|upper %}<span class="demo-badge" title="Reads and posts go to the SAP test company">SAP TEST: {{ settings.sql_database }}</span>{% endif %}
   <span class="sp"></span>
   <span class="small">{{ user.name }} &middot; {{ user.role }}</span>
   {% if settings.sso_secret %}<a class="small" href="{{ settings.sso_hub_url }}" title="Back to all group apps">All apps</a>{% endif %}
