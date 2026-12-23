@@ -30,7 +30,7 @@ url = mssql+pymssql://prodapp_owner:PASSWORD@10.10.250.13:1433/BSC_PRODUCTION
 ; READ-ONLY login on the SAP company database (see setup_database.sql). Never use sa here.
 server = 10.10.250.13
 port = 1433
-database = BSC_FINAL
+database = TestBSC_211226
 user = prodapp_reader
 password = PASSWORD
 
@@ -41,7 +41,7 @@ password = PASSWORD
 ; enabled = yes -> postings go to SAP. Run "python -m app.check_sap" first.
 enabled = no
 url = https://10.10.250.13:50000/b1s/v1
-company_db = BSC_FINAL
+company_db = TestBSC_211226
 user = PRODAPP
 password = PASSWORD
 verify_ssl = no
