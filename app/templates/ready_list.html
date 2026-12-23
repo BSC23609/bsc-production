@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="head"><div><h1>Ready for production</h1>
-  <div class="muted">Orders pushed by Sales. Press <b>Prepare</b> on an order: its items open one after the other (coil, process, output), and <b>Generate program</b> on each makes it a work order and moves to the next.</div></div>
+  <div class="muted">Orders pushed by Sales. One line per order: click a line to see its items, then press the blue button: its items open one after the other (coil, process, output), and <b>Generate program</b> on each makes it a work order and moves to the next.</div></div>
   <span class="sp"></span>
   <form class="actions"><input type="hidden" name="tab" value="{{ tab }}">
     <input name="q" value="{{ q }}" placeholder="{{ 'Stock order, RFP no.' if tab == 'stock' else 'SO, customer, RFP no.' }}" style="width:230px"><button class="btn sec">Search</button></form></div>
@@ -14,25 +14,40 @@
   <div class="kpi"><span>{{ 'Stock orders' if tab == 'stock' else 'Sales orders' }}</span><b>{{ groups|length }}</b></div>
   <div class="kpi"><span>Tons</span><b>{{ tons|qty }}</b><small>t</small></div>
 </div>
-{% for g in groups %}
-<div class="card socard">
-  <div class="sohd"><div><span class="sono">{{ ('SO ' ~ g.so_num) if g.so_num else (('Stock order ' ~ g.stock_ref) if g.stock_ref else 'No sales order') }}</span>
-    <div class="cust">{{ g.card_name }}</div></div><span class="sp"></span>
-    <div class="sotot"><b>{{ g.tons|qty }}</b> t · {{ g['items']|length }} item{{ '' if g['items']|length == 1 else 's' }}</div>
-    {% if can('plan') %}<a class="btn" style="margin-left:14px" href="{{ '/ready/so/%d' % g.so_num if g.so_num else ('/ready/stock/' ~ g.stock_ref if g.stock_ref else '/wo/%d/edit' % g['items'][0].id) }}">Prepare for production</a>{% endif %}</div>
-  <table class="t">
-    <tr><th>RFP no.</th><th>Coil size</th><th>Output</th><th>Suggested coil</th><th class="n">Tons</th><th>Pushed</th></tr>
-    {% for w in g['items'] %}
-    <tr><td>{% if can('plan') %}<a href="/wo/{{ w.id }}/edit"><b>{{ w.doc_no }}</b></a>{% else %}<b>{{ w.doc_no }}</b>{% endif %}<div class="small muted">{{ w.process_type.name if w.process_type else '' }}</div></td>
-      <td>{{ w.thick|n }} × {{ w.width|n }} {{ w.grade }}</td>
-      <td class="small">{% for o in w.outputs %}{{ o.item_name or o.item_code }}{% if o.planned_pcs %} · {{ o.planned_pcs|int }} pcs{% endif %}<br>{% endfor %}</td>
-      <td>{% if w.input_batch %}{{ w.input_batch }}<div class="small muted">{{ w.input_whs }} {{ w.input_bin_code }}</div>{% else %}<span class="bad-t">No coil picked</span>{% endif %}</td>
-      <td class="n">{{ w.planned_qty|qty }}</td>
-      <td class="small">{{ w.created_at|dt }}<div class="muted">{{ w.created_by }}</div></td></tr>
-    {% endfor %}
-  </table>
+{% if groups %}
+<div class="card" style="padding:0">
+<table class="t rlist">
+  <tr><th style="width:34px"></th><th>{{ 'Stock order' if tab == 'stock' else 'SO no.' }}</th><th>Customer</th><th>Items (coil size → output)</th>
+    <th class="n">Tons</th><th>Coil</th><th>Pushed</th><th></th></tr>
+  {% for g in groups %}{% set picked = g['items']|selectattr('input_batch')|list|length %}
+  <tbody x-data="{open:false}">
+  <tr class="rrow" @click="open=!open">
+    <td class="muted" x-text="open ? '▾' : '▸'">▸</td>
+    <td><b>{{ ('SO ' ~ g.so_num) if g.so_num else (('Stock order ' ~ g.stock_ref) if g.stock_ref else 'No sales order') }}</b></td>
+    <td>{{ g.card_name }}</td>
+    <td class="small">{% for w in g['items'][:3] %}{{ w.thick|n }}×{{ w.width|n }} {{ w.grade }} → {% for o in w.outputs[:1] %}{{ o.length|n if o.length else 'CTL' }}{% if o.planned_pcs %} · {{ o.planned_pcs|int }} pcs{% endif %}{% endfor %}<br>{% endfor %}
+      {% if g['items']|length > 3 %}<span class="muted">+ {{ g['items']|length - 3 }} more</span>{% endif %}</td>
+    <td class="n"><b>{{ g.tons|qty }}</b></td>
+    <td>{% if picked == g['items']|length %}<span class="ok-t">✓ {{ picked }}/{{ g['items']|length }}</span>{% else %}<span class="bad-t">{{ picked }}/{{ g['items']|length }} picked</span>{% endif %}</td>
+    <td class="small">{{ g.first|dt }}<div class="muted">{{ g['items'][0].created_by }}</div></td>
+    <td @click.stop>{% if can('plan') %}<a class="btn small" href="{{ '/ready/so/%d' % g.so_num if g.so_num else ('/ready/stock/' ~ g.stock_ref if g.stock_ref else '/wo/%d/edit' % g['items'][0].id) }}">Prepare for production</a>{% endif %}</td>
+  </tr>
+  <tr x-show="open" x-cloak class="rdet"><td></td><td colspan="7">
+    <table class="t">
+      <tr><th>RFP no.</th><th>Coil size</th><th>Output</th><th>Suggested coil</th><th class="n">Tons</th></tr>
+      {% for w in g['items'] %}
+      <tr><td>{% if can('plan') %}<a href="/wo/{{ w.id }}/edit"><b>{{ w.doc_no }}</b></a>{% else %}<b>{{ w.doc_no }}</b>{% endif %}<div class="small muted">{{ w.process_type.name if w.process_type else '' }}</div></td>
+        <td>{{ w.thick|n }} × {{ w.width|n }} {{ w.grade }}</td>
+        <td class="small">{% for o in w.outputs %}{{ o.item_name or o.item_code }}{% if o.planned_pcs %} · {{ o.planned_pcs|int }} pcs{% endif %}<br>{% endfor %}</td>
+        <td>{% if w.input_batch %}{{ w.input_batch }}<div class="small muted">{{ w.input_whs }} {{ w.input_bin_code }}</div>{% else %}<span class="bad-t">No coil picked</span>{% endif %}</td>
+        <td class="n">{{ w.planned_qty|qty }}</td></tr>
+      {% endfor %}
+    </table></td></tr>
+  </tbody>
+  {% endfor %}
+</table>
 </div>
 {% else %}
 <div class="card"><p class="muted">{% if tab == 'stock' %}No stock orders waiting. Sales send them from <b>Sales → Stock order → + New stock order</b>.{% else %}No sales orders waiting. Sales push them from <b>Sales → Open SO</b> or <b>Upload sales order</b>.{% endif %}</p></div>
-{% endfor %}
+{% endif %}
 {% endblock %}

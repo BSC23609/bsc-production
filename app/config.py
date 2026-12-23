@@ -21,6 +21,8 @@ class Settings:
     scrap_item: str = "OTH000000000218"
     defective_item: str = "ENDCUT"
     default_output_whs: str = "11"
+    coil_whs: str = "38"               # where our own coils are
+    customer_coil_whs: str = "WHEELS INDIA:45"   # customer name part : warehouse of that customer's own coils (; between)
     attachments_dir: str = str(BASE_DIR / "data" / "attachments")
     weight_warn_pct: float = 5.0       # warn when entered weight differs from formula by more than this
     secure_cookies: bool = False       # set yes when users reach the app over HTTPS (Cloudflare tunnel)
@@ -99,6 +101,8 @@ def load_settings(path: str | None = None) -> Settings:
     s.defective_item = _get(cp, "app", "defective_item", s.defective_item)
     s.default_output_whs = _get(cp, "app", "default_output_whs", s.default_output_whs)
     s.attachments_dir = _get(cp, "app", "attachments_dir", s.attachments_dir)
+    s.coil_whs = _get(cp, "app", "coil_whs", s.coil_whs)
+    s.customer_coil_whs = _get(cp, "app", "customer_coil_whs", s.customer_coil_whs)
     s.weight_warn_pct = _get(cp, "app", "weight_warn_pct", s.weight_warn_pct, float)
     s.secure_cookies = _get(cp, "app", "secure_cookies", s.secure_cookies, bool)
     s.port = _get(cp, "app", "port", s.port, int)
@@ -190,3 +194,17 @@ def integration(name: str, default: str = "") -> str:
         cp.read(os.environ.get("PRODAPP_CONFIG") or str(BASE_DIR / "config.ini"), encoding="utf-8-sig")
         _INTEG = {k.upper(): val.strip() for k, val in cp.items("integrations")} if cp.has_section("integrations") else {}
     return _INTEG.get(name.upper(), "") or default
+
+
+def coil_whs_for(card_name: str | None) -> tuple[str, bool]:
+    """Warehouse to take coils from for this customer, and whether it is the customer's own (only that one).
+    e.g. Wheels India orders use only the Wheels India coils in warehouse 45."""
+    from . import config as _c
+    st = _c.settings
+    name = (card_name or "").upper()
+    for part in (st.customer_coil_whs or "").split(";"):
+        if ":" in part:
+            key, whs = part.rsplit(":", 1)
+            if key.strip() and key.strip().upper() in name:
+                return whs.strip(), True
+    return st.coil_whs or "38", False

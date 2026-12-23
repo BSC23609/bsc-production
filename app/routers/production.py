@@ -80,9 +80,13 @@ def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(
 
 
 def _wo_json(wo):
+    from ..config import coil_whs_for
     if not wo:
-        return {"wo_type": "MTS", "outputs": [], "stages": []}
+        cw, own = coil_whs_for("")
+        return {"wo_type": "MTS", "outputs": [], "stages": [], "coil_whs": cw, "coil_lock": own}
+    cw, own = coil_whs_for(wo.card_name)
     return {
+        "coil_whs": cw, "coil_lock": own,
         "wo_type": wo.wo_type,
         "size": {"thick": wo.thick, "width": wo.width, "grade": wo.grade},
         "input": {"item_code": wo.input_item, "item_name": wo.input_item_name, "batch": wo.input_batch,

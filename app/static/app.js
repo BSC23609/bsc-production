@@ -47,6 +47,7 @@ function woForm(data) {
   return {
     t: data.wo_type || "MTS",
     input: data.input || null,
+    cfg: {coil_whs: data.coil_whs || "38", coil_lock: !!data.coil_lock},
     planned_qty: data.planned_qty || "",
     bin_abs: data.bin_abs || 0, bin_code: data.bin_code || "", srcBins: [], coilOpts: [],
     so: data.so || null,
@@ -100,7 +101,7 @@ function woForm(data) {
       const i = this.input || {}, sz = data.size || {};
       const t = i.thick || sz.thick, w = i.width || sz.width;
       if (!t || !w) { this.coilOpts = []; return; }
-      const r = await getJSON("/api/coil-options?" + qs({thick: t, width: w, grade: i.grade || sz.grade || "", whs: i.whs || "38"}));
+      const r = await getJSON("/api/coil-options?" + qs({thick: t, width: w, grade: i.grade || sz.grade || "", whs: data.coil_lock ? data.coil_whs : (i.whs || data.coil_whs || "38")}));
       this.coilOpts = Array.isArray(r) ? r : [];
     },
     pickCoilOpt(batch) {

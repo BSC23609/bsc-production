@@ -214,3 +214,4 @@ table.t.sub { font-size: 12.5px; }
 tr.newrow td { background: #fff7e6; font-weight: 600; }
 a.execbtn { background: #e19619; border-color: #e19619; color: #fff; padding: 4px 12px; font-weight: 600; text-decoration: none; }
 a.execbtn:hover { background: #c47f0f; color: #fff; }
+.rlist tr.rrow { cursor: pointer; } .rlist tr.rrow:hover td { background: #f5f8fc; } .rlist tr.rdet > td { background: #fafbfd; } .ok-t { color: #1a7f37; font-weight: 600; } [x-cloak] { display: none !important; }

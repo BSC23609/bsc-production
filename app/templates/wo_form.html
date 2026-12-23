@@ -39,9 +39,10 @@
 
 <div class="card">
   <h2>Input coil / batch (from SAP)</h2>
-  <div class="grid g4" x-data="{whs: (input && input.whs) || '38'}">
+  <div class="grid g4" x-data="{whs: cfg.coil_lock ? cfg.coil_whs : ((input && input.whs) || cfg.coil_whs || '38')}">
     <div><label>Search in warehouse</label>
-      <select x-model="whs"><template x-for="w in whsList"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===whs"></option></template></select></div>
+      <select x-model="whs"><template x-for="w in whsList.filter(w => !cfg.coil_lock || w.code === cfg.coil_whs)"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===whs"></option></template></select>
+      <div class="small" x-show="cfg.coil_lock" style="color:#0b6cb0">Customer's own coils only (warehouse <b x-text="cfg.coil_whs"></b>)</div></div>
     <div style="grid-column:span 3"><label class="req">Batch</label>
       {{ batch_picker("chooseBatch(b)", "whs") }}</div>
   </div>

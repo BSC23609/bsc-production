@@ -18,6 +18,9 @@ scrap_item = OTH000000000218
 defective_item = ENDCUT
 default_output_whs = 11
 weight_warn_pct = 5
+; warehouse of our own coils, and customers whose orders use only their own coils (name part:warehouse; ...)
+coil_whs = 38
+customer_coil_whs = WHEELS INDIA:45
 attachments_dir = C:\BSC Apps\bsc-production\data\attachments
 
 [appdb]

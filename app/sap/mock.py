@@ -41,6 +41,8 @@ ITEMS = [
     ("HRC000000000142", "HR PLATE 12X1500X6300XE250", "E250", 12, 1500, 6300),
     ("HRC000000000143", "HR PLATE 12X1500XCTL", "E250", 12, 1500, 0),
     ("JW000000000262", "WHEELS INDIA HR COIL 12.1X1250", "S355", 12.1, 1250, 0),
+    ("JW000000000263", "WHEELS INDIA HR PLATE 12.1X1250X2486", "S355", 12.1, 1250, 2486),
+    ("HR000000000147", "SAIL HR COIL 12.1MMX1250/S355", "S355", 12.1, 1250, 0),
     ("RDU000000000268", "WUHAN HR PRIME BLANKS/FLATS 12.1X105X2486 WIR006", "S355", 12.1, 105, 2486),
     # sizes on the Dec 2026 sample sales orders (SO 28505, 28522, 28529-28531)
     ("HR000000000140", "SAIL HR COIL 5.8MMX1250/E250", "E250", 5.8, 1250, 0),
@@ -91,7 +93,14 @@ def _seed_batches():
     add("NMDC000000000018", "JW-012288", "38", "38-B-SHED-B2", 21.730, 63100.0, "NM2611090", "E350", 10, 1500,
         heat="NMH7781", tc="TC/NMDC/5521")
     add("JW000000000262", "WI-004412", "45", "45-WI-RM-01", 18.240, 0.0, "WI-C-88120", "S355", 12.1, 1250,
-        cust=("BSC00418", "WHEELS INDIA LIMITED"))
+        cust=("BSC00418", "WHEELS INDIA LIMITED"), in_date="2026-12-14")
+    add("JW000000000262", "WI-004398", "45", "45-WI-RM-01", 16.870, 0.0, "WI-C-88097", "S355", 12.1, 1250,
+        cust=("BSC00418", "WHEELS INDIA LIMITED"), in_date="2026-12-11")
+    add("JW000000000262", "WI-004431", "45", "45-WI-RM-01", 19.520, 0.0, "WI-C-88146", "S355", 12.1, 1250,
+        cust=("BSC00418", "WHEELS INDIA LIMITED"), in_date="2026-12-18")
+    # our own coil of the same size in 38: must NOT be offered for a Wheels India order
+    add("HR000000000147", "JW-012360", "38", "38-A-SHED-A1", 20.110, 63400.0, "2620170 / NF078180", "S355", 12.1, 1250,
+        in_date="2026-12-05")
     add("HRC000000000031", "JW-011997-C", "11", "11-A-SHED-A1", 8.551, 62950.0, "2619625 / NF077738", "E250", 10, 1250,
         6300)
     # coils for the sample sales orders
@@ -144,7 +153,7 @@ def _seed_batches():
     return b
 
 
-SEED_VER = 5   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 6   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):
@@ -169,6 +178,8 @@ SAMPLE_SO_LINES = (
            ("HRC000000000209", "HR PLATE 16X1250X2500XE250", 0.83, 2, 16, 1250, 2500),
            ("HRC000000000210", "HR PLATE 20X1250X2500XE250", 1.0, 2, 20, 1250, 2500),
            ("HRC000000000211", "HR Plate 25X1250X2500XE250", 0.64, 1, 25, 1250, 2500)])
+    + _so(38540, 28540, "2026-12-22", "BSC00418", "WHEELS INDIA LIMITED",
+          [("JW000000000263", "WHEELS INDIA HR PLATE 12.1X1250X2486", 14.73, 50, 12.1, 1250, 2486)])
     + _so(38505, 28505, "2026-12-19", "BSC00519", "G D ENGINEERS AND CONTRACTORS PRIVATE LIMITED",
           [("HRC000000000212", "HR PLATE 16X1500XCTLXE350", 40.9, 18, 16, 1500, 12000),
            ("HRC000000000213", "HR PLATE 20X1500X12600XE350", 3.0, 1, 20, 1500, 12600),
@@ -183,6 +194,7 @@ SO_HEADERS = {   # PO, executive, ship-to, due date for the sample orders
     28529: ("6080026681", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
     28530: ("6080026682", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
     28531: ("6080026683", "SHIVAM", "HITECH LASER CUT", "2026-12-24"),
+    28540: ("WIL/PO/26/4471", "VARSHA.K", "WHEELS INDIA LIMITED", "2026-12-27"),
     28522: ("57", "VARSHA.K", "BHARKATH STEEL CORPORATION", "2026-12-23"),
     28505: ("GD/BS/2627/10(R)", "VENKADESH BABU", "G D ENGINEERS AND CONTRACTORS PRIVATE LIMITED", "2026-12-26"),
 }

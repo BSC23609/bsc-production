@@ -266,6 +266,8 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
 def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
     """Group the cuttable lines by coil size and choose a coil for each group. No database writes."""
     sap_lines = [] if so.get("from_sap") else match_so_lines(sap, so)
+    from .config import coil_whs_for
+    cwhs, _own = coil_whs_for(so.get("bill_to") or so.get("customer") or so.get("card_name"))   # Wheels India -> 45
     groups: dict[tuple, dict] = {}
     skipped = []
     for ln in so["lines"]:
@@ -287,7 +289,7 @@ def plan_drafts(sap, so: dict, density: float, warn_pct: float) -> dict:
     out_groups = []
     for g in groups.values():
         need = r3(g["need"] * 1.02)  # 2 % for end cuts
-        coil, cands = pick_coil(sap, g["thick"], g["width"], g["grade"], need)
+        coil, cands = pick_coil(sap, g["thick"], g["width"], g["grade"], need, cwhs)
         g["coil"], g["coil_count"] = coil, len(cands)
         g["coil_short"] = r3(need - coil["on_hand"]) if coil and coil["on_hand"] < need else 0
         if g["coil_short"] and len(cands) > 1 and all(ln["pcs"] for ln in g["lines"]):
