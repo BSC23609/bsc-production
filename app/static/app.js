@@ -42,19 +42,8 @@ function lookup(kind, extra = {}) {
   };
 }
 
-/* ---------------- BOM form ---------------- */
-function bomForm(data) {
-  return {
-    outputs: data.outputs.length ? data.outputs : [{}],
-    add() { this.outputs.push({uom: "MTS"}); },
-    remove(i) { this.outputs.splice(i, 1); },
-    setItem(row, it) { Object.assign(row, {item_code: it.code, item_name: it.name, grade: it.grade || row.grade,
-      thick: it.thick || row.thick, width: it.width || row.width, length: it.length || row.length}); },
-  };
-}
-
 /* ---------------- Work order form ---------------- */
-function woForm(data, boms) {
+function woForm(data) {
   return {
     t: data.wo_type || "MTS",
     input: data.input || null,
@@ -62,7 +51,6 @@ function woForm(data, boms) {
     bin_abs: data.bin_abs || 0, bin_code: data.bin_code || "", srcBins: [],
     so: data.so || null,
     card_code: data.card_code || "", card_name: data.card_name || "",
-    bom_id: data.bom_id || "",
     outputs: (data.outputs || []).length ? data.outputs : [],
     stepMap: data.steps || {}, pt: data.pt || "", hasProgram: !!data.has_program, isChild: !!data.is_child,
     p2: [], p2Dirty: false, pcsMode: "copy",
@@ -126,11 +114,6 @@ function woForm(data, boms) {
           planned_pcs: s.pcs, planned_qty: s.open_qty, out_whs: "11"}];
         this.loadBins("11");
       }
-    },
-    applyBom() {
-      const b = boms[this.bom_id]; if (!b) return;
-      this.outputs = b.outputs.map(o => ({...o, planned_pcs: "", planned_qty: o.qty || "", out_whs: b.to_whs || "11"}));
-      this.loadBins(b.to_whs || "11");
     },
     addOut() { this.outputs.push({out_whs: "11"}); this.loadBins("11"); },
     setItem(row, it) { Object.assign(row, {item_code: it.code, item_name: it.name, grade: it.grade || this.input?.grade || "",

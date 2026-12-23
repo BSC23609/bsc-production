@@ -14,7 +14,7 @@ from .models import User
 
 ROLES = {
     "admin": "Admin (everything)",
-    "planner": "Planner (masters, BOM, work orders)",
+    "planner": "Planner (masters, work orders)",
     "production": "Production (issue, WIP)",
     "quality": "Quality (inspection)",
     "stores": "Stores (indent, issue, weight adjustment)",

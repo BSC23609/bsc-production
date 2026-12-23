@@ -48,6 +48,11 @@ manual) and editable (blank sizes, several lines per process-1 line). **Generate
 order (WO number, Planning) and makes the process-2 work orders. Ready items cannot be released and are not in the
 Work orders list (filter "Ready" shows them).
 
+## BOM removed (PRD-14)
+
+The BOM menu, pages and the BOM choice on the work order form are gone. The boms / bom_outputs tables and
+work_orders.bom_id stay in the database (unused) so nothing old breaks.
+
 ## Sales > Stock order (PRD-13)
 
 Cut stock already made and on hand in SAP (every batch that is not a coil, scrap or end cut), grouped by

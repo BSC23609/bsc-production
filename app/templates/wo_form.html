@@ -16,7 +16,7 @@
   </div>
 </div>
 {% endif %}
-<form method="post" action="/wo/save" x-data='woForm({{ data|tojson }}, {{ bom_json|tojson }})' x-init="init()">
+<form method="post" action="/wo/save" x-data='woForm({{ data|tojson }})' x-init="init()">
 {% if wo %}<input type="hidden" name="id" value="{{ wo.id }}">{% endif %}
 <input type="hidden" name="root_wo_id" value="{{ data.root_wo_id or (wo.root_wo_id if wo else '') or '' }}">
 
@@ -25,9 +25,6 @@
   <div class="grid g4">
     <div><label class="req">Production type</label>
       <select name="wo_type" x-model="t">{% for k, v in WO_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-    <div><label>BOM</label>
-      <select name="bom_id" x-model="bom_id" @change="applyBom()"><option value="">- none -</option>
-        {% for b in boms %}<option value="{{ b.id }}">{{ b.doc_no }} {{ b.name }}</option>{% endfor %}</select></div>
     <div><label>Process type</label><select name="process_type_id" x-model="pt" :disabled="isChild || hasProgram"><option value="">-</option>
       {% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if wo and wo.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
       <template x-if="isChild || hasProgram"><input type="hidden" name="process_type_id" :value="pt"></template>

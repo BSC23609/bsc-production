@@ -1,4 +1,4 @@
-"""BOM, work orders, indent, issue, WIP, quality, weight adjustment, attachments."""
+"""Work orders, indent, issue, WIP, quality, weight adjustment, attachments."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,7 @@ from .. import services
 from ..calc import line_weight, r3
 from ..config import settings
 from ..db import get_db, next_no
-from ..models import (Attachment, Bom, BomOutput, Machine, MaterialIndent, MaterialIssue, Operator, ProcessType,
+from ..models import (Attachment, Machine, MaterialIndent, MaterialIssue, Operator, ProcessType,
                       Quality, StopReason, WeightAdjustment, Wip, WoOutput, WoStage, WorkOrder)
 from ..posting import audit
 from ..sap import get_sap
@@ -59,62 +59,6 @@ def _posting_msg(request, res, what):
         flash(request, f"SAP rejected the posting: {res['error']}", "err")
 
 
-# ====================================================================== BOM
-@router.get("/bom")
-def bom_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.execute(select(Bom).order_by(Bom.id.desc())).scalars().all()
-    return render(request, "bom_list.html", user, rows=rows)
-
-
-@router.get("/bom/new")
-@router.get("/bom/{bid}/edit")
-def bom_form(request: Request, bid: int | None = None, user=Depends(need("plan")), db: Session = Depends(get_db)):
-    bom = db.get(Bom, bid) if bid else None
-    data = {"outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade", "thick", "width", "length",
-                                                       "qty", "uom", "remarks")} for o in (bom.outputs if bom else [])]}
-    inp = {"code": bom.input_item, "name": bom.input_item_name, "grade": bom.grade, "thick": bom.thick or "",
-           "width": bom.width or ""} if bom else {"code": "", "name": "", "grade": "", "thick": "", "width": ""}
-    return render(request, "bom_form.html", user, bom=bom, data=data, inp=inp, **_masters(db))
-
-
-@router.post("/bom/save")
-async def bom_save(request: Request, user=Depends(need("plan")), db: Session = Depends(get_db)):
-    f = await request.form()
-    bom = db.get(Bom, int(f["id"])) if f.get("id") else None
-    if not f.get("input_item"):
-        flash(request, "Pick the input item.", "err")
-        return back("/bom/new")
-    rows = [r for r in form_rows(f, "out") if r.get("item_code")]
-    if not rows:
-        flash(request, "Add at least one output item.", "err")
-        return back(f"/bom/{bom.id}/edit" if bom else "/bom/new")
-    for r in rows:
-        if fnum(r.get("thick")) < 0 or fnum(r.get("width")) < 0:
-            flash(request, "Thickness and width cannot be negative.", "err")
-            return back("/bom/new")
-    if bom is None:
-        bom = Bom(doc_no=next_no(db, "BOM"), input_item="", created_by=user.username)
-        db.add(bom)
-    bom.name = (f.get("name") or "")[:120]
-    bom.input_item, bom.input_item_name = f["input_item"], (f.get("input_item_name") or "")[:200]
-    bom.grade, bom.thick, bom.width = f.get("grade") or "", fnum(f.get("thick")), fnum(f.get("width"))
-    bom.process_type_id = fint(f.get("process_type_id")) or None
-    bom.machine_id = fint(f.get("machine_id")) or None
-    bom.to_whs = f.get("to_whs") or settings.default_output_whs
-    bom.input_qty = fnum(f.get("input_qty"))
-    bom.remarks = (f.get("remarks") or "")[:250]
-    bom.active = f.get("active", "on") == "on"
-    bom.outputs.clear()
-    for i, r in enumerate(rows, start=1):
-        bom.outputs.append(BomOutput(line_no=i, item_code=r["item_code"], item_name=r.get("item_name") or "",
-                                     grade=r.get("grade") or "", thick=fnum(r.get("thick")), width=fnum(r.get("width")),
-                                     length=fnum(r.get("length")), qty=fnum(r.get("qty")), uom=r.get("uom") or "MTS",
-                                     remarks=(r.get("remarks") or "")[:250]))
-    db.commit()
-    flash(request, f"BOM {bom.doc_no} saved.")
-    return back("/bom")
-
-
 # ====================================================================== work orders
 @router.get("/wo")
 def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(get_db)):
@@ -138,7 +82,7 @@ def _wo_json(wo):
     if not wo:
         return {"wo_type": "MTS", "outputs": [], "stages": []}
     return {
-        "wo_type": wo.wo_type, "bom_id": wo.bom_id or "",
+        "wo_type": wo.wo_type,
         "input": {"item_code": wo.input_item, "item_name": wo.input_item_name, "batch": wo.input_batch,
                   "abs_entry": wo.input_batch_abs, "whs": wo.input_whs, "coil_no": wo.coil_no,
                   "mother_coil": wo.mother_coil, "heat_no": wo.heat_no, "tc_no": wo.tc_no, "grade": wo.grade,
@@ -161,11 +105,6 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
     if wo and wo.status not in ("Planning", "Ready"):
         flash(request, "A released work order cannot be changed.", "err")
         return back(f"/wo/{wo.id}")
-    boms = db.execute(select(Bom).where(Bom.active).order_by(Bom.id.desc())).scalars().all()
-    bom_json = {b.id: {"input_item": b.input_item, "process_type_id": b.process_type_id, "machine_id": b.machine_id,
-                       "to_whs": b.to_whs, "outputs": [{c: getattr(o, c) for c in ("item_code", "item_name", "grade",
-                                                                                   "thick", "width", "length", "qty")}
-                                                       for o in b.outputs]} for b in boms}
     data = _wo_json(wo)
     if wo and wo.input_batch:   # show the coil's real balance, not the planned quantity
         try:
@@ -190,7 +129,7 @@ def wo_form(request: Request, wid: int | None = None, user=Depends(need("plan"))
     data["is_child"] = bool(wo and (wo.stage_no or 1) > 1)
     so_items = _so_items(db, wo)
     so_pos = next((i + 1 for i, w in enumerate(so_items) if w.id == wo.id), 0) if so_items else 0
-    return render(request, "wo_form.html", user, wo=wo, boms=boms, bom_json=bom_json, data=data, so_items=so_items,
+    return render(request, "wo_form.html", user, wo=wo, data=data, so_items=so_items,
                   so_pos=so_pos, so_left=sum(1 for w in so_items if w.status == "Ready"), **m)
 
 
@@ -252,7 +191,6 @@ async def wo_save(request: Request, user=Depends(need("plan")), db: Session = De
                        plant=settings.plant, created_by=user.username)
         db.add(wo)
     wo.wo_type = f["wo_type"]
-    wo.bom_id = fint(f.get("bom_id")) or None
     wo.process_type_id = fint(f.get("process_type_id")) or None
     wo.machine_id = fint(f.get("machine_id")) or None
     wo.operator_id = fint(f.get("operator_id")) or None

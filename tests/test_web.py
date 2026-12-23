@@ -32,7 +32,7 @@ def test_login_required():
         assert anon.get("/api/batches").status_code == 401
 
 
-def test_masters_and_bom(c):
+def test_masters_and_no_bom(c):
     ok(c.get("/masters/process-types"), "CTL + Fold Back", "Slitting + NCTL")
     r = c.post("/masters/machines", data={"code": "ctl1", "name": "CTL Line 1", "machine_type": "CTL",
                                          "cycle_uom": "Minutes", "active": "on"}, follow_redirects=True)
@@ -46,13 +46,7 @@ def test_masters_and_bom(c):
     ok(dup, "already exists")
     for k in ("machines", "operators", "stop-reasons", "rates", "resources"):
         ok(c.get(f"/masters/{k}"))
-    ok(c.get("/bom/new"), "Output items")
-    r = c.post("/bom/save", data={"name": "10x1250 plates", "input_item": "HR000000000136", "input_item_name": "coil",
-                                  "grade": "E250", "thick": "10", "width": "1250", "to_whs": "11",
-                                  "out[0][item_code]": "HRC000000000029", "out[0][length]": "2500",
-                                  "out[1][item_code]": "HRC000000000031", "out[1][length]": "6300"},
-               follow_redirects=True)
-    ok(r, "BOM-", "10x1250 plates")
+    assert c.get("/bom").status_code == 404 and "/bom" not in c.get("/wo/new").text   # BOM removed
 
 
 def test_api_lookups(c):
