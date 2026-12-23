@@ -45,6 +45,8 @@ async def lifespan(_app):
         ensure_ready()
     except SetupNeeded:
         pass  # shown on every page until fixed
+    from . import watchdog
+    watchdog.start(settings)
     yield
 
 
@@ -53,6 +55,8 @@ app.add_middleware(SessionMiddleware, secret_key=settings.secret_key, session_co
                    max_age=12 * 3600, same_site="lax", https_only=settings.secure_cookies)
 @app.middleware("http")
 async def ready_gate(request: Request, call_next):
+    from .watchdog import touch
+    touch()
     if not _ready and not request.url.path.startswith("/static/"):
         from starlette.concurrency import run_in_threadpool
         try:

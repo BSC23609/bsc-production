@@ -72,3 +72,13 @@ def test_ready_list_replaces_wrong_coil():
         db.delete(w); db.commit()
     finally:
         db.close()
+
+
+def test_watchdog_reads_memory_and_stays_off_in_tests():
+    from app import watchdog
+    from app.config import settings
+    assert watchdog.memory_mb() > 0
+    assert settings.max_memory_mb == 400 and settings.daily_restart == "03:00"
+    watchdog.start(settings)          # no thread under pytest
+    import threading
+    assert not any(t.name == "watchdog" for t in threading.enumerate())

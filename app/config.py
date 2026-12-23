@@ -27,6 +27,8 @@ class Settings:
     weight_warn_pct: float = 5.0       # warn when entered weight differs from formula by more than this
     secure_cookies: bool = False       # set yes when users reach the app over HTTPS (Cloudflare tunnel)
     port: int = 8077
+    max_memory_mb: float = 400         # watchdog: restart (when idle) above this
+    daily_restart: str = "03:00"       # watchdog: quiet restart each night; blank = never
     # [udf] which optional SAP header fields to fill (only turn on after the SAP check confirms they accept our values)
     udf_process_type: bool = False     # OIGE/OIGN U_PROCESSTYPE (10 chars)
     udf_customer: bool = True          # OIGE/OIGN U_CustCode / U_CustName on job work and make-to-order
@@ -106,6 +108,8 @@ def load_settings(path: str | None = None) -> Settings:
     s.weight_warn_pct = _get(cp, "app", "weight_warn_pct", s.weight_warn_pct, float)
     s.secure_cookies = _get(cp, "app", "secure_cookies", s.secure_cookies, bool)
     s.port = _get(cp, "app", "port", s.port, int)
+    s.max_memory_mb = _get(cp, "app", "max_memory_mb", s.max_memory_mb, float)
+    s.daily_restart = _get(cp, "app", "daily_restart", s.daily_restart).strip()
     s.udf_process_type = _get(cp, "udf", "process_type", s.udf_process_type, bool)
     s.udf_customer = _get(cp, "udf", "customer", s.udf_customer, bool)
     s.udf_jobwork_flag = _get(cp, "udf", "jobwork_flag", s.udf_jobwork_flag, bool)
