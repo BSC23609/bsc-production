@@ -1,4 +1,4 @@
-BSC Production app - build PRD-02 (complete package, nothing needed from GitHub)
+BSC Production app - build PRD-12 (complete package)
 
 This folder is the whole app. Copy it to the SAP server as:  C:\BSC Apps\bsc-production
 
@@ -23,3 +23,8 @@ Steps
   5. To read live SAP (no postings yet): in config.ini set  mode = live  and keep
         [service_layer] enabled = no
      then System -> Run connection check.
+
+  6. Optional (WhatsApp / mail alerts, scanned-PDF reading): fill [integrations] in config.ini.
+     Nothing there is needed for SAP reads, work orders or postings.
+  7. When everyone should open it as https://prod.bharatsteels.in: point that name to this server
+     (Cloudflare tunnel to http://localhost:8077), set secure_cookies = yes and APP_BASE_URL.

@@ -67,3 +67,24 @@ default_role = viewer
 process_type = no
 customer = yes
 jobwork_flag = yes
+
+[integrations]
+; All optional. Leave blank what you don't use; the app works without them.
+; Link in alerts, e.g. https://prod.bharatsteels.in (blank = address the user is on)
+APP_BASE_URL =
+; WhatsApp alerts to production (WATI)
+WATI_API_URL =
+WATI_TOKEN =
+WATI_WO_TEMPLATE = bsc_prod_ready_link
+; Mail alerts: Microsoft 365 (Graph) ...
+GRAPH_TENANT_ID =
+GRAPH_CLIENT_ID =
+GRAPH_CLIENT_SECRET =
+MAIL_SENDER =
+; ... or plain SMTP
+SMTP_HOST =
+SMTP_PORT = 587
+SMTP_USER =
+SMTP_PASSWORD =
+; Only for scanned / photographed SO PDFs. PDFs printed from SAP are read without it.
+ANTHROPIC_API_KEY =

@@ -180,13 +180,14 @@ qty is in tons as printed (3 decimals). pcs is the Nos column (0 if empty). Use 
 
 
 def ocr_with_claude(data: bytes, mime: str) -> dict:
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    from .config import integration
+    key = integration("ANTHROPIC_API_KEY")
     if not key:
         raise SoReadError("This file has no readable text (a scan or a photo). Reading scans needs the "
                           "ANTHROPIC_API_KEY setting; until then upload the PDF printed from SAP.")
     import httpx
     block_type = "document" if mime == "application/pdf" else "image"
-    body = {"model": os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5"), "max_tokens": 2000,
+    body = {"model": integration("ANTHROPIC_MODEL", "claude-sonnet-5-5"), "max_tokens": 2000,
             "messages": [{"role": "user", "content": [
                 {"type": block_type, "source": {"type": "base64", "media_type": mime,
                                                 "data": base64.b64encode(data).decode()}},

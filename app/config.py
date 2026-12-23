@@ -168,3 +168,20 @@ def _apply_env(s: Settings):
 
 
 settings = load_settings()
+
+
+_INTEG: dict | None = None
+
+
+def integration(name: str, default: str = "") -> str:
+    """Optional integration keys (WATI, mail, Claude OCR, APP_BASE_URL).
+    Environment variable first (Vercel), else config.ini [integrations] (SAP server install)."""
+    global _INTEG
+    v = os.environ.get(name, "").strip()
+    if v:
+        return v
+    if _INTEG is None:
+        cp = configparser.ConfigParser()
+        cp.read(os.environ.get("PRODAPP_CONFIG") or str(BASE_DIR / "config.ini"), encoding="utf-8-sig")
+        _INTEG = {k.upper(): val.strip() for k, val in cp.items("integrations")} if cp.has_section("integrations") else {}
+    return _INTEG.get(name.upper(), "") or default

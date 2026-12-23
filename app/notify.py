@@ -27,7 +27,8 @@ TIMEOUT = 4
 
 
 def env(name: str, default: str = "") -> str:
-    return os.environ.get(name, default).strip()
+    from .config import integration
+    return integration(name, default)
 
 
 def mail_mode() -> str:
