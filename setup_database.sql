@@ -1,6 +1,6 @@
 /* BSC Production app - one-time SQL Server setup. Run in SSMS as sa (once).
    1. Creates the app's own database BSC_PRODUCTION and its owner login.
-   2. Creates a READ-ONLY login on the SAP company databases BSC_FINAL and BSC_TEST (if it exists).
+   2. Creates a READ-ONLY login on the SAP company databases BSC_FINAL and TESTBCS_211226 (if it exists).
    Replace both passwords before running. Nothing in BSC_FINAL is changed. */
 
 USE master;
@@ -25,9 +25,9 @@ ALTER ROLE db_datareader ADD MEMBER prodapp_reader;
 DENY INSERT, UPDATE, DELETE, ALTER, EXECUTE TO prodapp_reader;
 GO
 
-/* Test company (restore of BSC_FINAL). Skipped if BSC_TEST does not exist yet. */
-IF DB_ID('BSC_TEST') IS NOT NULL
-    EXEC('USE BSC_TEST;
+/* Test company (restore of BSC_FINAL). Skipped if TESTBCS_211226 does not exist yet. */
+IF DB_ID('TESTBCS_211226') IS NOT NULL
+    EXEC('USE TESTBCS_211226;
           IF NOT EXISTS (SELECT 1 FROM sys.database_principals WHERE name = ''prodapp_reader'')
               CREATE USER prodapp_reader FOR LOGIN prodapp_reader;
           ALTER ROLE db_datareader ADD MEMBER prodapp_reader;
