@@ -23,6 +23,10 @@ class Settings:
     default_output_whs: str = "11"
     coil_whs: str = "38"               # where our own coils are
     customer_coil_whs: str = "WHEELS INDIA:45"   # customer name part : warehouse of that customer's own coils (; between)
+    job_work_whs: str = "45,53,58"     # Job Work: customers' coils are only in these warehouses
+    job_customer_whs: str = "ASHOK LEYLAND:53"   # Job Work only: customer name part : its job-work warehouse
+    subcon_whs: str = "52"             # Subcontracting: coil warehouses for subcontractors (52 Chennai - Subcontract)
+    vendor_coil_whs: str = ""          # vendor name part : warehouse of the coils for that subcontractor (; between)
     attachments_dir: str = str(BASE_DIR / "data" / "attachments")
     weight_warn_pct: float = 5.0       # warn when entered weight differs from formula by more than this
     secure_cookies: bool = False       # set yes when users reach the app over HTTPS (Cloudflare tunnel)
@@ -105,6 +109,10 @@ def load_settings(path: str | None = None) -> Settings:
     s.attachments_dir = _get(cp, "app", "attachments_dir", s.attachments_dir)
     s.coil_whs = _get(cp, "app", "coil_whs", s.coil_whs)
     s.customer_coil_whs = _get(cp, "app", "customer_coil_whs", s.customer_coil_whs)
+    s.job_work_whs = _get(cp, "app", "job_work_whs", s.job_work_whs)
+    s.job_customer_whs = _get(cp, "app", "job_customer_whs", s.job_customer_whs)
+    s.subcon_whs = _get(cp, "app", "subcon_whs", s.subcon_whs)
+    s.vendor_coil_whs = _get(cp, "app", "vendor_coil_whs", s.vendor_coil_whs)
     s.weight_warn_pct = _get(cp, "app", "weight_warn_pct", s.weight_warn_pct, float)
     s.secure_cookies = _get(cp, "app", "secure_cookies", s.secure_cookies, bool)
     s.port = _get(cp, "app", "port", s.port, int)
@@ -200,15 +208,50 @@ def integration(name: str, default: str = "") -> str:
     return _INTEG.get(name.upper(), "") or default
 
 
+def _mapped(mapping: str, card_name: str | None) -> str:
+    name = (card_name or "").upper()
+    for part in (mapping or "").split(";"):
+        if ":" in part:
+            key, whs = part.rsplit(":", 1)
+            if key.strip() and key.strip().upper() in name:
+                return whs.strip()
+    return ""
+
+
+def _codes(csv: str) -> list[str]:
+    return [x.strip() for x in (csv or "").replace(";", ",").split(",") if x.strip()]
+
+
 def coil_whs_for(card_name: str | None) -> tuple[str, bool]:
     """Warehouse to take coils from for this customer, and whether it is the customer's own (only that one).
     e.g. Wheels India orders use only the Wheels India coils in warehouse 45."""
     from . import config as _c
     st = _c.settings
-    name = (card_name or "").upper()
-    for part in (st.customer_coil_whs or "").split(";"):
-        if ":" in part:
-            key, whs = part.rsplit(":", 1)
-            if key.strip() and key.strip().upper() in name:
-                return whs.strip(), True
-    return st.coil_whs or "38", False
+    w = _mapped(st.customer_coil_whs, card_name)
+    return (w, True) if w else (st.coil_whs or "38", False)
+
+
+def coil_scope(wo_type: str | None, card_name: str | None) -> dict:
+    """Which coil warehouses a work order may use.
+    Job Work: the customer's own warehouse if known (Wheels India 45), else the job-work warehouses (45, 53, 58).
+    Subcontracting: the vendor's warehouse if known, else the subcontracting warehouses.
+    Make to Order / Stock: our coils (38); a mapped customer (Wheels India) still gets only its own."""
+    from . import config as _c
+    st = _c.settings
+    t = (wo_type or "").upper()
+    if t == "JOB":
+        w = _mapped(st.customer_coil_whs, card_name) or _mapped(st.job_customer_whs, card_name)
+        lst = [w] if w else _codes(st.job_work_whs)
+        return {"list": lst, "default": lst[0] if lst else (st.coil_whs or "38"), "lock": bool(lst),
+                "note": (f"Job work: this customer's coils only (warehouse {w})" if w
+                         else f"Job work: customer coils only (warehouse {', '.join(lst)})")}
+    if t == "SUB":
+        w = _mapped(st.vendor_coil_whs, card_name)
+        lst = [w] if w else _codes(st.subcon_whs)
+        return {"list": lst, "default": lst[0] if lst else (st.coil_whs or "38"), "lock": bool(lst),
+                "note": (f"Subcontracting: this vendor's coils only (warehouse {w})" if w
+                         else f"Subcontracting: coils only from warehouse {', '.join(lst)}" if lst
+                         else "Subcontracting warehouses not set yet in config.ini (subcon_whs)")}
+    w, own = coil_whs_for(card_name)
+    return {"list": [w] if own else [], "default": w, "lock": own,
+            "note": f"Customer's own coils only (warehouse {w})" if own else ""}

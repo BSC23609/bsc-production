@@ -25,6 +25,12 @@
   <div class="grid g4">
     <div><label class="req">Production type</label>
       <select name="wo_type" x-model="t">{% for k, v in WO_TYPES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    <div x-show="t === 'JOB' || t === 'SUB'" class="picker" x-data="lookup('partners', () => ({type: t === 'SUB' ? 'S' : 'C'}))" @click.outside="open=false">
+      <label class="req" x-text="t === 'SUB' ? 'Vendor name' : 'Customer name'"></label>
+      <input x-model="q" @input="search()" @focus="search()" autocomplete="off" :placeholder="card_name || (t === 'SUB' ? 'Search vendor name or code' : 'Search customer name or code')">
+      <div class="pop" x-show="open && results.length"><template x-for="r in results"><div class="row" @click="card_code=r.code; card_name=r.name; q=''; open=false">
+        <b x-text="r.code"></b> <span x-text="r.name"></span></div></template></div>
+      <div class="small" x-show="card_code" style="margin-top:4px"><b x-text="card_name"></b> <span class="muted" x-text="card_code"></span></div></div>
     <div><label>Process type</label><select name="process_type_id" x-model="pt" :disabled="isChild || hasProgram"><option value="">-</option>
       {% for p in process_types %}<option value="{{ p.id }}" {{ 'selected' if wo and wo.process_type_id == p.id }}>{{ p.name }}</option>{% endfor %}</select>
       <template x-if="isChild || hasProgram"><input type="hidden" name="process_type_id" :value="pt"></template>
@@ -39,12 +45,12 @@
 
 <div class="card">
   <h2>Input coil / batch (from SAP)</h2>
-  <div class="grid g4" x-data="{whs: cfg.coil_lock ? cfg.coil_whs : ((input && input.whs) || cfg.coil_whs || '38')}">
+  <div class="grid g4">
     <div><label>Search in warehouse</label>
-      <select x-model="whs"><template x-for="w in whsList.filter(w => !cfg.coil_lock || w.code === cfg.coil_whs)"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===whs"></option></template></select>
-      <div class="small" x-show="cfg.coil_lock" style="color:#0b6cb0">Customer's own coils only (warehouse <b x-text="cfg.coil_whs"></b>)</div></div>
+      <select x-model="cwhs" @change="loadCoilOpts()"><template x-for="w in coilWhsChoices()" :key="w.code"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===cwhs"></option></template></select>
+      <div class="small" x-show="scope.note" style="color:#0b6cb0" x-text="scope.note"></div></div>
     <div style="grid-column:span 3"><label class="req">Batch</label>
-      {{ batch_picker("chooseBatch(b)", "whs") }}</div>
+      {{ batch_picker("chooseBatch(b)", "cwhs") }}</div>
   </div>
   <template x-if="input">
     <div style="margin-top:12px" class="note">
@@ -87,8 +93,8 @@
   </div></template>
 </div>
 
-<div class="card" x-show="t !== 'MTS'">
-  <h2 x-text="t === 'MTO' ? 'Sales order line' : (t === 'SUB' ? 'Subcontractor' : 'Job work customer')"></h2>
+<div class="card" x-show="t === 'MTO'">
+  <h2>Sales order line</h2>
   <div x-show="t === 'MTO'" class="picker" x-data="lookup('so-lines')" @click.outside="open=false">
     <label class="req">Search open sales order lines (SO no., customer, item)</label>
     <input x-model="q" @input="search()" @focus="search()" autocomplete="off">
@@ -96,13 +102,6 @@
       <b x-text="`SO ${s.num} / line ${s.line + 1}`"></b> &middot; <span x-text="s.card_name"></span><br>
       <span class="small muted" x-text="`${s.item_code} ${s.item_name} | open ${fmt3(s.open_qty)} t | ${s.pcs || ''} pcs | L ${s.length || '-'}`"></span></div></template></div>
     <template x-if="so"><div class="note" style="margin-top:8px" x-text="`SO ${so.num} line ${so.line + 1} - ${so.card_name}`"></div></template>
-  </div>
-  <div x-show="t !== 'MTO'" class="picker" x-data="lookup('partners', () => ({type: t === 'SUB' ? 'S' : 'C'}))" @click.outside="open=false">
-    <label class="req">Search business partner</label>
-    <input x-model="q" @input="search()" autocomplete="off" :placeholder="card_name || 'Name or code'">
-    <div class="pop" x-show="open && results.length"><template x-for="r in results"><div class="row" @click="card_code=r.code; card_name=r.name; open=false">
-      <b x-text="r.code"></b> <span x-text="r.name"></span></div></template></div>
-    <div class="note" style="margin-top:8px" x-show="card_code" x-text="`${card_code} - ${card_name}`"></div>
   </div>
   <input type="hidden" name="card_code" :value="card_code"><input type="hidden" name="card_name" :value="card_name">
   <input type="hidden" name="so_entry" :value="so ? so.entry : ''"><input type="hidden" name="so_num" :value="so ? so.num : ''">

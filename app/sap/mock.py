@@ -20,6 +20,7 @@ WAREHOUSES = [
     {"code": "52", "name": "Chennai - Subcontract Warehouse", "bins": False},
     {"code": "53", "name": "AL-Job work", "bins": True},
     {"code": "54", "name": "JobWork General", "bins": True},
+    {"code": "58", "name": "Job work - Customer coils", "bins": False},
     {"code": "60", "name": "SFG Warehouse - Chennai (to be created)", "bins": False},
 ]
 BINS = {
@@ -98,6 +99,13 @@ def _seed_batches():
         cust=("BSC00418", "WHEELS INDIA LIMITED"), in_date="2026-12-11")
     add("JW000000000262", "WI-004431", "45", "45-WI-RM-01", 19.520, 0.0, "WI-C-88146", "S355", 12.1, 1250,
         cust=("BSC00418", "WHEELS INDIA LIMITED"), in_date="2026-12-18")
+    # job-work and subcontract coils of the 3 x 1500 size (Job Work -> 45/53/58 only; Subcontracting -> 52 only)
+    add("HR000000000143", "AL-007731", "53", "53-AL-RM-01", 11.420, 0.0, "AL-C-55102", "E250", 3, 1500,
+        cust=("BSC00502", "ASHOK LEYLAND LIMITED"), in_date="2026-12-09")
+    add("HR000000000143", "JW-058114", "58", "", 9.880, 0.0, "KS-C-1188", "E250", 3, 1500,
+        cust=("BSC00305", "KAVERI STRUCTURALS PVT LTD"), in_date="2026-12-10")
+    add("HR000000000143", "SC-005219", "52", "", 13.050, 63300.0, "2620190 / NF078201", "E250", 3, 1500,
+        in_date="2026-12-08")
     # our own coil of the same size in 38: must NOT be offered for a Wheels India order
     add("HR000000000147", "JW-012360", "38", "38-A-SHED-A1", 20.110, 63400.0, "2620170 / NF078180", "S355", 12.1, 1250,
         in_date="2026-12-05")
@@ -153,7 +161,7 @@ def _seed_batches():
     return b
 
 
-SEED_VER = 6   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 7   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):
@@ -338,6 +346,7 @@ class MockSap:
         rows = [{"code": "BSC00211", "name": "SRI MURUGAN ENGINEERING WORKS", "type": "C"},
                 {"code": "BSC00305", "name": "KAVERI STRUCTURALS PVT LTD", "type": "C"},
                 {"code": "BSC00418", "name": "WHEELS INDIA LIMITED", "type": "C"},
+                {"code": "BSC00502", "name": "ASHOK LEYLAND LIMITED", "type": "C"},
                 {"code": "BSV00592", "name": "STEEL AUTHORITY OF INDIA LTD", "type": "S"},
                 {"code": "BSV00731", "name": "ANNAI STEEL PROCESSORS (SUBCONTRACT)", "type": "S"}]
         q = (q or "").lower()

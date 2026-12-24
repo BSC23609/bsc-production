@@ -47,7 +47,8 @@ function woForm(data) {
   return {
     t: data.wo_type || "MTS",
     input: data.input || null,
-    cfg: {coil_whs: data.coil_whs || "38", coil_lock: !!data.coil_lock},
+    scope: data.scope || {list: [], default: "38", lock: false, note: ""},
+    cwhs: (data.input && data.input.whs) || (data.scope && data.scope.default) || "38",
     planned_qty: data.planned_qty || "",
     bin_abs: data.bin_abs || 0, bin_code: data.bin_code || "", srcBins: [], coilOpts: [],
     so: data.so || null,
@@ -90,18 +91,37 @@ function woForm(data) {
       this.$watch("outputs", () => { if (this.showP2() && !this.p2Dirty) this.fillP2(); });
       if (this.showP2()) this.fillP2();
       this.whsList = await warehouses();
+      if (this.scope.lock && !this.scope.list.includes(this.cwhs)) this.cwhs = this.scope.default;
+      this.$watch("t", () => this.refreshScope());
+      this.$watch("card_name", () => this.refreshScope());
       if (this.input && this.input.batch) this.loadSrcBins();
       this.loadCoilOpts();
       for (const o of this.outputs) this.loadBins(o.out_whs);
       this.outputs.forEach(o => this.autoItem(o));
       this.$watch("outputs", () => this.outputs.forEach(o => this.autoItem(o)));
     },
+    /* coil warehouses allowed for this production type and customer / vendor (job work 45/53/58, ...) */
+    async refreshScope() {
+      const s = await getJSON("/api/coil-scope?" + qs({type: this.t, name: this.card_name || ""}));
+      if (!s || !s.list) return;
+      this.scope = s;
+      if (s.lock && !s.list.includes(this.cwhs)) this.cwhs = s.default;
+      if (!s.lock && s.list.length === 0 && !this.cwhs) this.cwhs = s.default;
+      await this.loadCoilOpts();
+      // a coil from a warehouse this type may not use is dropped; the oldest allowed coil is taken instead
+      if (s.lock && (!this.input || !s.list.includes(this.input.whs))) {
+        if (this.coilOpts.length) this.chooseBatch(this.coilOpts[0]); else this.input = null;
+      }
+      if (this.input && s.list.includes(this.input.whs)) this.cwhs = this.input.whs;
+    },
+    coilWhsChoices() { return this.whsList.filter(w => !this.scope.lock || this.scope.list.includes(w.code)); },
     /* other coils of the same size, oldest first, to pick from */
     async loadCoilOpts() {
       const i = this.input || {}, sz = data.size || {};
       const t = i.thick || sz.thick, w = i.width || sz.width;
       if (!t || !w) { this.coilOpts = []; return; }
-      const r = await getJSON("/api/coil-options?" + qs({thick: t, width: w, grade: i.grade || sz.grade || "", whs: data.coil_lock ? data.coil_whs : (i.whs || data.coil_whs || "38")}));
+      const r = await getJSON("/api/coil-options?" + qs({thick: t, width: w, grade: i.grade || sz.grade || "", whs: this.scope.lock ? this.scope.list.join(",") : (this.cwhs || i.whs || this.scope.default || "38"),
+        card: this.t === "JOB" ? (this.card_code || "") : ""}));
       this.coilOpts = Array.isArray(r) ? r : [];
     },
     pickCoilOpt(batch) {

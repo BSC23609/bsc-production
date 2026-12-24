@@ -53,14 +53,27 @@ def batches(q: str = "", whs: str = "", item: str = "", user=Depends(current_use
     return _safe(lambda: get_sap().batches(q, whs, item))
 
 
+@router.get("/coil-scope")
+def coil_scope_api(type: str = "", name: str = "", user=Depends(current_user)):
+    from ..config import coil_scope
+    return coil_scope(type, name)
+
+
 @router.get("/coil-options")
-def coil_options(thick: float = 0, width: float = 0, grade: str = "", whs: str = "38", user=Depends(current_user)):
-    """Coils of this thickness x width in stock, oldest first (FIFO); same grade first."""
+def coil_options(thick: float = 0, width: float = 0, grade: str = "", whs: str = "38", card: str = "",
+                 user=Depends(current_user)):
+    """Coils of this thickness x width in stock, oldest first (FIFO); same grade first.
+    whs may list several warehouses (45,53,58). card: only that customer's coils where the batch records one."""
     def go():
         from ..calc import coil_order
         from ..calc import is_coil, same_size
-        rows = [r for r in get_sap().batches("COIL", whs, "", 5000) if is_coil(r) and r["on_hand"] > 0
-                and same_size(r, thick, width)]
+        sap = get_sap()
+        rows = []
+        for w in [x.strip() for x in (whs or "38").split(",") if x.strip()]:
+            rows += [r for r in sap.batches("COIL", w, "", 5000) if is_coil(r) and r["on_hand"] > 0
+                     and same_size(r, thick, width)]
+        if card:
+            rows = [r for r in rows if not r.get("cust_code") or r["cust_code"] == card]
         g = (grade or "").upper()
         same = coil_order([r for r in rows if g and (r.get("grade") or "").upper().startswith(g)])
         return same + [r for r in coil_order(rows) if r not in same]

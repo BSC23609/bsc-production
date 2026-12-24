@@ -24,6 +24,12 @@ daily_restart = 03:00
 ; warehouse of our own coils, and customers whose orders use only their own coils (name part:warehouse; ...)
 coil_whs = 38
 customer_coil_whs = WHEELS INDIA:45
+; Job Work orders: coils only from these warehouses; job_customer_whs = a customer's own job-work warehouse
+job_work_whs = 45,53,58
+job_customer_whs = ASHOK LEYLAND:53
+; Subcontracting orders: coils only from these warehouses; vendor_coil_whs = VENDOR NAME:warehouse; ...
+subcon_whs = 52
+vendor_coil_whs =
 attachments_dir = C:\BSC Apps\bsc-production\data\attachments
 
 [appdb]

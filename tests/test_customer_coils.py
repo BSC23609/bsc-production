@@ -82,3 +82,29 @@ def test_watchdog_reads_memory_and_stays_off_in_tests():
     watchdog.start(settings)          # no thread under pytest
     import threading
     assert not any(t.name == "watchdog" for t in threading.enumerate())
+
+
+def test_coil_scope_by_production_type():
+    from app.config import coil_scope
+    j = coil_scope("JOB", "KAVERI STRUCTURALS PVT LTD")
+    assert j["list"] == ["45", "53", "58"] and j["lock"]
+    assert coil_scope("JOB", "WHEELS INDIA LIMITED")["list"] == ["45"]
+    assert coil_scope("JOB", "Ashok Leyland Ltd")["list"] == ["53"]
+    s = coil_scope("SUB", "ANNAI STEEL PROCESSORS (SUBCONTRACT)")
+    assert s["list"] == ["52"] and s["lock"]
+    m = coil_scope("MTO", "SRI MURUGAN ENGINEERING WORKS")
+    assert m["default"] == "38" and not m["lock"]
+
+
+def test_coil_options_job_work_only_customer_warehouses():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as c:
+        c.post("/login", data={"username": "admin", "password": "admin123"})
+        r = c.get("/api/coil-options", params={"thick": 3, "width": 1500, "grade": "E250", "whs": "45,53,58",
+                                                "card": "BSC00305"}).json()
+        assert [x["batch"] for x in r] == ["JW-058114"]          # Kaveri's coil only, not AL's, not ours in 38
+        r = c.get("/api/coil-options", params={"thick": 3, "width": 1500, "whs": "52"}).json()
+        assert [x["batch"] for x in r] == ["SC-005219"]
+        s = c.get("/api/coil-scope", params={"type": "SUB", "name": "ANNAI"}).json()
+        assert s["list"] == ["52"]
