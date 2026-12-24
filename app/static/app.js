@@ -93,7 +93,7 @@ function woForm(data) {
       this.whsList = await warehouses();
       if (this.scope.lock && !this.scope.list.includes(this.cwhs)) this.cwhs = this.scope.default;
       this.$watch("t", () => this.refreshScope());
-      if (this.t === "JOB" || this.t === "SUB") this.syncOutWhs();
+      if (data.out_follows !== false || this.t === "JOB" || this.t === "SUB") this.syncOutWhs();
       else for (const o of this.outputs) if (o.out_whs && !+o.out_bin_abs) {       // e.g. Wheels India output in 45: its FG bin
         await this.loadBins(o.out_whs);
         const fg = (this.binLists[o.out_whs] || []).find(b => /FG/i.test(b.code));
@@ -124,8 +124,8 @@ function woForm(data) {
     /* Job Work / Subcontracting: the output goes back to the same warehouse as the coil (customer's / vendor's);
        our own orders: the default output warehouse (11). Lines the user changed by hand to another warehouse stay. */
     async syncOutWhs() {
-      const jw = this.t === "JOB" || this.t === "SUB";
-      const target = jw ? ((this.input && this.input.whs) || this.cwhs) : (data.default_out_whs || "11");
+      const follow = data.out_follows !== false || this.t === "JOB" || this.t === "SUB";
+      const target = follow ? ((this.input && this.input.whs) || this.cwhs) : (data.default_out_whs || "11");
       if (!target) return;
       const known = new Set([...(this.scope.list || []), data.default_out_whs || "11", this._lastOut || ""]);
       for (const o of [...this.outputs, ...(this.p2 || [])]) {

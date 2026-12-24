@@ -18,6 +18,8 @@ scrap_item = OTH000000000218
 defective_item = ENDCUT
 default_output_whs = 11
 weight_warn_pct = 5
+; output goes into the same warehouse as the input coil (yes), or always into default_output_whs (no)
+output_follows_input = yes
 ; the app restarts itself quietly (only when nobody is using it) above this memory, and every night at this time
 max_memory_mb = 400
 daily_restart = 03:00

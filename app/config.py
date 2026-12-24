@@ -21,6 +21,7 @@ class Settings:
     scrap_item: str = "OTH000000000218"
     defective_item: str = "ENDCUT"
     default_output_whs: str = "11"
+    output_follows_input: bool = True  # output goes into the same warehouse as the input coil (all production types)
     coil_whs: str = "38"               # where our own coils are
     customer_coil_whs: str = "WHEELS INDIA:45"   # customer name part : warehouse of that customer's own coils (; between)
     job_work_whs: str = "54,45,53,58"  # Job Work: customers' coils are only in these warehouses (54 JobWork General first)
@@ -106,6 +107,8 @@ def load_settings(path: str | None = None) -> Settings:
     s.scrap_item = _get(cp, "app", "scrap_item", s.scrap_item)
     s.defective_item = _get(cp, "app", "defective_item", s.defective_item)
     s.default_output_whs = _get(cp, "app", "default_output_whs", s.default_output_whs)
+    s.output_follows_input = _get(cp, "app", "output_follows_input", "yes" if s.output_follows_input else "no"
+                                  ).strip().lower() in ("1", "yes", "true", "on")
     s.attachments_dir = _get(cp, "app", "attachments_dir", s.attachments_dir)
     s.coil_whs = _get(cp, "app", "coil_whs", s.coil_whs)
     s.customer_coil_whs = _get(cp, "app", "customer_coil_whs", s.customer_coil_whs)

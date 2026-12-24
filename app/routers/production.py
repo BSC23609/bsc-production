@@ -83,9 +83,9 @@ def _wo_json(wo):
     from ..config import coil_scope
     if not wo:
         return {"wo_type": "MTS", "outputs": [], "stages": [], "scope": coil_scope("MTS", ""),
-                "default_out_whs": settings.default_output_whs}
+                "default_out_whs": settings.default_output_whs, "out_follows": settings.output_follows_input}
     return {
-        "default_out_whs": settings.default_output_whs,
+        "default_out_whs": settings.default_output_whs, "out_follows": settings.output_follows_input,
         "scope": coil_scope(wo.wo_type, wo.card_name),
         "wo_type": wo.wo_type,
         "size": {"thick": wo.thick, "width": wo.width, "grade": wo.grade},
@@ -356,7 +356,12 @@ def _out_whs_for(so: dict, g: dict) -> str:
     output back there; everyone else the default output warehouse (11)."""
     from ..config import coil_whs_for
     whs, own = coil_whs_for(so.get("bill_to") or so.get("customer") or so.get("card_name"))
-    return whs if own else settings.default_output_whs
+    if own:
+        return whs
+    coil = (g or {}).get("coil")
+    if settings.output_follows_input and coil and coil.get("whs"):
+        return coil["whs"]                     # same warehouse as the coil
+    return settings.default_output_whs
 
 
 def _set_coil(wo, sap, coil):

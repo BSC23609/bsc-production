@@ -114,3 +114,4 @@ def test_wheels_india_output_goes_back_to_45():
     from app.routers.production import _out_whs_for
     assert _out_whs_for({"bill_to": "WHEELS INDIA LIMITED"}, {}) == "45"
     assert _out_whs_for({"bill_to": "BHARKATH STEEL CORPORATION"}, {}) == "11"
+    assert _out_whs_for({"bill_to": "BHARKATH STEEL CORPORATION"}, {"coil": {"whs": "38"}}) == "38"

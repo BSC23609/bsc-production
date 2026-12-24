@@ -19,9 +19,12 @@ def c():
     from tests.conftest import clean_production
     clean_production()
     set_sap(MockSap())
+    from app.config import settings
+    keep, settings.output_follows_input = settings.output_follows_input, False   # these flows post output to 11
     with TestClient(app) as client:
         client.post("/login", data={"username": "admin", "password": "admin123"})
         yield client
+    settings.output_follows_input = keep
 
 
 def _pt(code):
