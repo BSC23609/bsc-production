@@ -58,7 +58,7 @@
       <td class="n" x-text="fmt3(formula(row))"></td>
       <td><input :name="`out[${i}][qty]`" x-model="row.qty" inputmode="decimal" style="width:80px" :placeholder="fmt3(formula(row))">
         <div class="small" style="color:var(--amber)" x-show="dev(row) !== null && Math.abs(dev(row)) > {{ settings.weight_warn_pct }}" x-text="`${dev(row)?.toFixed(1)}% vs formula`"></div></td>
-      <td><input :name="`out[${i}][out_whs]`" x-model="row.out_whs" @change="loadBins(row.out_whs)" style="width:48px"></td>
+      <td><select :name="`out[${i}][out_whs]`" x-model="row.out_whs" @change="row.out_bin_abs = 0; row.out_bin_code = ''; loadBins(row.out_whs)" style="width:160px" title="Output warehouse"><template x-if="row.out_whs && !whsList.some(w => w.code === row.out_whs)"><option :value="row.out_whs" x-text="row.out_whs" selected></option></template><template x-for="w in whsList" :key="w.code"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code === row.out_whs"></option></template></select></td>
       <td><select :name="`out[${i}][out_bin_abs]`" x-model="row.out_bin_abs" style="width:140px"
             @change="row.out_bin_code = ((binLists[row.out_whs]||[]).find(b=>b.abs==row.out_bin_abs)||{}).code || ''">
           <option value="0">-</option><template x-for="b in (binLists[row.out_whs] || [])"><option :value="b.abs" x-text="b.code" :selected="b.abs==row.out_bin_abs"></option></template></select>
