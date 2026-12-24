@@ -87,7 +87,7 @@ def test_watchdog_reads_memory_and_stays_off_in_tests():
 def test_coil_scope_by_production_type():
     from app.config import coil_scope
     j = coil_scope("JOB", "KAVERI STRUCTURALS PVT LTD")
-    assert j["list"] == ["45", "53", "58"] and j["lock"]
+    assert j["list"] == ["54", "45", "53", "58"] and j["lock"]
     assert coil_scope("JOB", "WHEELS INDIA LIMITED")["list"] == ["45"]
     assert coil_scope("JOB", "Ashok Leyland Ltd")["list"] == ["53"]
     s = coil_scope("SUB", "ANNAI STEEL PROCESSORS (SUBCONTRACT)")

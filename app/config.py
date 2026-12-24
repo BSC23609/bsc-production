@@ -23,7 +23,7 @@ class Settings:
     default_output_whs: str = "11"
     coil_whs: str = "38"               # where our own coils are
     customer_coil_whs: str = "WHEELS INDIA:45"   # customer name part : warehouse of that customer's own coils (; between)
-    job_work_whs: str = "45,53,58"     # Job Work: customers' coils are only in these warehouses
+    job_work_whs: str = "54,45,53,58"  # Job Work: customers' coils are only in these warehouses (54 JobWork General first)
     job_customer_whs: str = "ASHOK LEYLAND:53"   # Job Work only: customer name part : its job-work warehouse
     subcon_whs: str = "52"             # Subcontracting: coil warehouses for subcontractors (52 Chennai - Subcontract)
     vendor_coil_whs: str = ""          # vendor name part : warehouse of the coils for that subcontractor (; between)
