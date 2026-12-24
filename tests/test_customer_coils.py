@@ -108,3 +108,9 @@ def test_coil_options_job_work_only_customer_warehouses():
         assert [x["batch"] for x in r] == ["SC-005219"]
         s = c.get("/api/coil-scope", params={"type": "SUB", "name": "ANNAI"}).json()
         assert s["list"] == ["52"]
+
+
+def test_wheels_india_output_goes_back_to_45():
+    from app.routers.production import _out_whs_for
+    assert _out_whs_for({"bill_to": "WHEELS INDIA LIMITED"}, {}) == "45"
+    assert _out_whs_for({"bill_to": "BHARKATH STEEL CORPORATION"}, {}) == "11"

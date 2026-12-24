@@ -47,7 +47,7 @@
   <h2>Input coil / batch (from SAP)</h2>
   <div class="grid g4">
     <div><label>Search in warehouse</label>
-      <select x-model="cwhs" @change="loadCoilOpts()"><template x-for="w in coilWhsChoices()" :key="w.code"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===cwhs"></option></template></select>
+      <select x-model="cwhs" @change="loadCoilOpts(); syncOutWhs()"><template x-for="w in coilWhsChoices()" :key="w.code"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===cwhs"></option></template></select>
       <div class="small" x-show="scope.note" style="color:#0b6cb0" x-text="scope.note"></div></div>
     <div style="grid-column:span 3"><label class="req">Batch</label>
       {{ batch_picker("chooseBatch(b)", "cwhs") }}</div>

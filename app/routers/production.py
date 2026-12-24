@@ -82,8 +82,10 @@ def wo_list(request: Request, user=Depends(current_user), db: Session = Depends(
 def _wo_json(wo):
     from ..config import coil_scope
     if not wo:
-        return {"wo_type": "MTS", "outputs": [], "stages": [], "scope": coil_scope("MTS", "")}
+        return {"wo_type": "MTS", "outputs": [], "stages": [], "scope": coil_scope("MTS", ""),
+                "default_out_whs": settings.default_output_whs}
     return {
+        "default_out_whs": settings.default_output_whs,
         "scope": coil_scope(wo.wo_type, wo.card_name),
         "wo_type": wo.wo_type,
         "size": {"thick": wo.thick, "width": wo.width, "grade": wo.grade},
@@ -349,6 +351,14 @@ def _save_so_file(db, wo_id: int, data: bytes, filename: str, username: str):
         pass  # the drafts matter more than the copy of the file
 
 
+def _out_whs_for(so: dict, g: dict) -> str:
+    """Output warehouse for a pushed SO line: a customer with its own coil warehouse (Wheels India 45) gets its
+    output back there; everyone else the default output warehouse (11)."""
+    from ..config import coil_whs_for
+    whs, own = coil_whs_for(so.get("bill_to") or so.get("customer") or so.get("card_name"))
+    return whs if own else settings.default_output_whs
+
+
 def _set_coil(wo, sap, coil):
     """Put this SAP coil batch on the work order (or clear the coil when None)."""
     if not coil:
@@ -429,7 +439,7 @@ def _draft_from_group(db, sap, so: dict, g: dict, user, ctl_id: int | None) -> W
         wo.outputs.append(WoOutput(line_no=i, item_code=it.get("code", ""), item_name=(it.get("name") or ln["description"])[:200],
                                    grade=ln["grade"], thick=ln["thick"], width=ln["width"], length=ln["length"],
                                    planned_pcs=ln["pcs"], planned_qty=r3(ln["qty"]),
-                                   out_whs=settings.default_output_whs,
+                                   out_whs=_out_whs_for(so, g),
                                    so_line=(ln.get("sap_line") or {}).get("line")))
     if ctl_id:
         wo.stages.append(WoStage(process_type_id=ctl_id, priority=1))

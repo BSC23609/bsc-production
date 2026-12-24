@@ -93,6 +93,12 @@ function woForm(data) {
       this.whsList = await warehouses();
       if (this.scope.lock && !this.scope.list.includes(this.cwhs)) this.cwhs = this.scope.default;
       this.$watch("t", () => this.refreshScope());
+      if (this.t === "JOB" || this.t === "SUB") this.syncOutWhs();
+      else for (const o of this.outputs) if (o.out_whs && !+o.out_bin_abs) {       // e.g. Wheels India output in 45: its FG bin
+        await this.loadBins(o.out_whs);
+        const fg = (this.binLists[o.out_whs] || []).find(b => /FG/i.test(b.code));
+        if (fg) { o.out_bin_abs = fg.abs; o.out_bin_code = fg.code; }
+      }
       this.$watch("card_name", () => this.refreshScope());
       if (this.input && this.input.batch) this.loadSrcBins();
       this.loadCoilOpts();
@@ -113,6 +119,25 @@ function woForm(data) {
         if (this.coilOpts.length) this.chooseBatch(this.coilOpts[0]); else this.input = null;
       }
       if (this.input && s.list.includes(this.input.whs)) this.cwhs = this.input.whs;
+      this.syncOutWhs();
+    },
+    /* Job Work / Subcontracting: the output goes back to the same warehouse as the coil (customer's / vendor's);
+       our own orders: the default output warehouse (11). Lines the user changed by hand to another warehouse stay. */
+    async syncOutWhs() {
+      const jw = this.t === "JOB" || this.t === "SUB";
+      const target = jw ? ((this.input && this.input.whs) || this.cwhs) : (data.default_out_whs || "11");
+      if (!target) return;
+      const known = new Set([...(this.scope.list || []), data.default_out_whs || "11", this._lastOut || ""]);
+      for (const o of [...this.outputs, ...(this.p2 || [])]) {
+        if (!o.out_whs || known.has(o.out_whs)) {
+          if (o.out_whs !== target) { o.out_whs = target; o.out_bin_abs = 0; o.out_bin_code = ""; }
+        }
+      }
+      this._lastOut = target;
+      await this.loadBins(target);
+      const bins = this.binLists[target] || [];
+      const fg = bins.find(b => /FG/i.test(b.code));       // finished-goods bin of that warehouse, if there is one
+      if (fg) for (const o of [...this.outputs, ...(this.p2 || [])]) if (o.out_whs === target && !+o.out_bin_abs) { o.out_bin_abs = fg.abs; o.out_bin_code = fg.code; }
     },
     coilWhsChoices() { return this.whsList.filter(w => !this.scope.lock || this.scope.list.includes(w.code)); },
     /* other coils of the same size, oldest first, to pick from */
@@ -154,7 +179,7 @@ function woForm(data) {
       const need = this.needT();   // keep the order's tons when the coil covers it, else the whole coil
       this.input = b; this.planned_qty = need ? r3(Math.min(b.on_hand, need)) : b.on_hand; this.bin_abs = 0; this.bin_code = "";
       if (b.cust_code && !this.card_code) { this.card_code = b.cust_code; this.card_name = b.cust_name; }
-      this.loadSrcBins(); this.loadCoilOpts();
+      this.loadSrcBins(); this.loadCoilOpts(); this.syncOutWhs();
     },
     chooseSo(s) {
       this.so = s; this.card_code = s.card_code; this.card_name = s.card_name;
@@ -164,7 +189,7 @@ function woForm(data) {
         this.loadBins("11");
       }
     },
-    addOut() { this.outputs.push({out_whs: "11"}); this.loadBins("11"); },
+    addOut() { const w = this._lastOut || "11"; this.outputs.push({out_whs: w}); this.loadBins(w); },
     setItem(row, it) { Object.assign(row, {item_code: it.code, item_name: it.name, grade: it.grade || this.input?.grade || "",
       thick: it.thick || this.input?.thick || "", width: it.width || this.input?.width || "", length: it.length || ""}); },
     est(o) { return lineWt(o.thick, o.width, o.length, o.planned_pcs, window.DENSITY); },
