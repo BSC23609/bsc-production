@@ -215,3 +215,11 @@ tr.newrow td { background: #fff7e6; font-weight: 600; }
 a.execbtn { background: #e19619; border-color: #e19619; color: #fff; padding: 4px 12px; font-weight: 600; text-decoration: none; }
 a.execbtn:hover { background: #c47f0f; color: #fff; }
 .rlist tr.rrow { cursor: pointer; } .rlist tr.rrow:hover td { background: #f5f8fc; } .rlist tr.rdet > td { background: #fafbfd; } .ok-t { color: #1a7f37; font-weight: 600; } [x-cloak] { display: none !important; }
+
+.installbtn { background: #e19619; border-color: #e19619; color: #fff; padding: 3px 10px; font-size: 12px; }
+.installbtn.ghost { background: transparent; border-color: rgba(255,255,255,.5); color: #fff; }
+header.top { position: relative; }
+.pwahelp { position: absolute; right: 16px; top: 52px; z-index: 50; width: 360px; background: #fff; color: #1e1d1d;
+  border: 1px solid #d0d7e2; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 12px 14px; font-size: 13px; }
+.pwahelp ol { margin: 6px 0 6px 18px; padding: 0; } .pwahelp li { margin: 3px 0; }
+@media (display-mode: standalone) { .installbtn { display: none !important; } }

@@ -5,10 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>{% block title %}Shop floor{% endblock %} · BSC Production</title>
 <link rel="icon" href="/static/img/favicon.png">
-<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/static/img/pwa-apple-180.png">
 <meta name="theme-color" content="#061A40">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BSC Production">
+<meta name="application-name" content="BSC Production">
+<script>if ("serviceWorker" in navigator && window.isSecureContext) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
 <link rel="stylesheet" href="/static/app.css?v={{ BUILD }}">
 <link rel="stylesheet" href="/static/floor.css?v={{ BUILD }}">
 <script>window.DENSITY = {{ settings.density }};</script>

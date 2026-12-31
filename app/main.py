@@ -74,6 +74,8 @@ async def ready_gate(request: Request, call_next):
 
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
+from . import pwa  # noqa: E402  installable app: manifest, service worker, offline page
+app.include_router(pwa.router)
 app.include_router(core.router)
 app.include_router(reports.router)
 app.include_router(sales.router)

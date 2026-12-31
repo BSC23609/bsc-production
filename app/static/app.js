@@ -265,3 +265,25 @@ async function fifoGuard(b) {
       `\n\nOK = use ${b.batch} anyway    Cancel = go back and pick another`);
   } catch (e) { return true; }   // SAP not reachable: do not block the planner
 }
+
+
+/* "Install app" button (PWA). Browsers offer install only on https or localhost. */
+let _pwaPrompt = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); _pwaPrompt = e; window.dispatchEvent(new Event("pwa-can-install")); });
+function pwaInstall() {
+  return {
+    canInstall: false, help: false, secure: window.isSecureContext,
+    installed: window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true,
+    init() {
+      this.canInstall = !!_pwaPrompt;
+      window.addEventListener("pwa-can-install", () => { this.canInstall = true; });
+      window.addEventListener("appinstalled", () => { this.canInstall = false; this.installed = true; _pwaPrompt = null; });
+    },
+    async install() {
+      if (!_pwaPrompt) return;
+      _pwaPrompt.prompt();
+      await _pwaPrompt.userChoice;
+      _pwaPrompt = null; this.canInstall = false;
+    },
+  };
+}

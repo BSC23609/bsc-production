@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}BSC Production{% endblock %}</title>
 <link rel="icon" href="/static/img/favicon.png">
-<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/static/img/pwa-apple-180.png">
 <meta name="theme-color" content="#061A40">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BSC Production">
+<meta name="application-name" content="BSC Production">
+<script>if ("serviceWorker" in navigator && window.isSecureContext) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
 <link rel="stylesheet" href="/static/app.css?v={{ BUILD }}">
 <script>window.DENSITY = {{ settings.density }};</script>
 <script src="/static/app.js?v={{ BUILD }}"></script>
@@ -23,6 +29,17 @@
   <span class="sp"></span>
   <span class="small">{{ user.name }} &middot; {{ user.role }}</span>
   {% if settings.sso_secret %}<a class="small" href="{{ settings.sso_hub_url }}" title="Back to all group apps">All apps</a>{% endif %}
+  <span x-data="pwaInstall()" x-init="init()" x-cloak>
+    <button class="btn small installbtn" x-show="canInstall" @click="install()" title="Install BSC Production as an app on this computer or phone">&#11015; Install app</button>
+    <button class="btn small installbtn ghost" x-show="!canInstall && !installed && !secure" @click="help = !help" title="How to put the app on your desktop">&#11015; Desktop app</button>
+    <div class="pwahelp" x-show="help" @click.outside="help = false">
+      <b>Put BSC Production on your desktop</b>
+      <ol><li>In Edge or Chrome open the <b>&hellip;</b> menu (top right).</li>
+        <li>Edge: <b>Apps &rarr; Install this site as an app</b>. Chrome: <b>Cast, save and share &rarr; Create shortcut</b>, tick <b>Open as window</b>.</li>
+        <li>It opens in its own window with an icon on the desktop and taskbar.</li></ol>
+      <p class="small muted">On the https address (prod.bharatsteels.in) an <b>Install app</b> button appears here instead.</p>
+    </div>
+  </span>
   <a class="small" href="/password">My password</a>
   <a class="small" href="/logout">Log out</a>
 </header>
