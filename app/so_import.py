@@ -255,7 +255,8 @@ def pick_coil(sap, t: float, w: float, grade: str, need: float, coil_whs: str = 
         rows = sap.batches("COIL", coil_whs, "", 5000)
     except Exception:
         return None, []
-    cands = [r for r in rows if is_coil(r) and same_size(r, t, w) and r.get("on_hand", 0) > 0]
+    from .config import settings
+    cands = [r for r in rows if is_coil(r) and same_size(r, t, w) and r.get("on_hand", 0) >= settings.min_coil_qty]
     if not cands:
         return None, []
     g = (grade or "").upper()

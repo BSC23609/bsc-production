@@ -13,8 +13,8 @@
 {% endmacro %}
 
 {# Batch search for a warehouse. onpick = JS expression using `b`. #}
-{% macro batch_picker(onpick, whs_expr="''", placeholder="Batch / coil no. / item") %}
-<div class="picker" x-data="lookup('batches', () => ({whs: {{ whs_expr }}}))" @click.outside="open=false">
+{% macro batch_picker(onpick, whs_expr="''", placeholder="Batch / coil no. / item", coil=0) %}
+<div class="picker" x-data="lookup('batches', () => ({whs: {{ whs_expr }}{% if coil %}, coil: 1{% endif %}}))" @click.outside="open=false">
   <input x-model="q" @input="search()" @focus="search()" autocomplete="off" placeholder="{{ placeholder }}">
   <div class="small muted" x-show="busy">Searching SAP...</div>
   <div class="small" style="color:var(--red)" x-text="err"></div>

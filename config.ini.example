@@ -25,6 +25,8 @@ max_memory_mb = 400
 daily_restart = 03:00
 ; warehouse of our own coils, and customers whose orders use only their own coils (name part:warehouse; ...)
 coil_whs = 38
+; batches below this many tons are scrap remainders: not shown as input coils
+min_coil_qty = 1
 customer_coil_whs = WHEELS INDIA:45
 ; Job Work orders: coils only from these warehouses; job_customer_whs = a customer's own job-work warehouse
 job_work_whs = 54,45,53,58

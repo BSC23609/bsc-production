@@ -50,7 +50,7 @@
       <select x-model="cwhs" @change="loadCoilOpts(); syncOutWhs()"><template x-for="w in coilWhsChoices()" :key="w.code"><option :value="w.code" x-text="`${w.code} - ${w.name}`" :selected="w.code===cwhs"></option></template></select>
       <div class="small" x-show="scope.note" style="color:#0b6cb0" x-text="scope.note"></div></div>
     <div style="grid-column:span 3"><label class="req">Batch</label>
-      {{ batch_picker("chooseBatch(b)", "cwhs") }}</div>
+      {{ batch_picker("chooseBatch(b)", "cwhs", coil=1) }}</div>
   </div>
   <template x-if="input">
     <div style="margin-top:12px" class="note">

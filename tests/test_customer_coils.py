@@ -115,3 +115,19 @@ def test_wheels_india_output_goes_back_to_45():
     assert _out_whs_for({"bill_to": "WHEELS INDIA LIMITED"}, {}) == "45"
     assert _out_whs_for({"bill_to": "BHARKATH STEEL CORPORATION"}, {}) == "11"
     assert _out_whs_for({"bill_to": "BHARKATH STEEL CORPORATION"}, {"coil": {"whs": "38"}}) == "38"
+
+
+def test_scrap_remainders_not_offered_as_coils():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    sap = MockSap()
+    _, cands = pick_coil(sap, 3, 1500, "E250", 5, "38")
+    assert "JW-012399" not in [c["batch"] for c in cands]                 # 0.149 t scrap
+    with TestClient(app) as c:
+        c.post("/login", data={"username": "admin", "password": "admin123"})
+        opts = c.get("/api/coil-options", params={"thick": 3, "width": 1500, "whs": "38"}).json()
+        assert "JW-012399" not in [o["batch"] for o in opts]
+        coil = c.get("/api/batches", params={"q": "JW-0123", "whs": "38", "coil": 1}).json()
+        assert "JW-012399" not in [b["batch"] for b in coil]
+        allb = c.get("/api/batches", params={"q": "JW-012399", "whs": "38"}).json()
+        assert [b["batch"] for b in allb] == ["JW-012399"]                 # weight adjustment still finds it

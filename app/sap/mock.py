@@ -106,6 +106,9 @@ def _seed_batches():
         cust=("BSC00305", "KAVERI STRUCTURALS PVT LTD"), in_date="2026-12-10")
     add("HR000000000143", "SC-005219", "52", "", 13.050, 63300.0, "2620190 / NF078201", "E250", 3, 1500,
         in_date="2026-12-08")
+    # a scrap remainder of a coil (0.149 t): never offered as an input coil
+    add("HR000000000143", "JW-012399", "38", "38-A-SHED-A1", 0.149, 63300.0, "2620099 / NF078099", "E250", 3, 1500,
+        in_date="2026-11-20")
     # our own coil of the same size in 38: must NOT be offered for a Wheels India order
     add("HR000000000147", "JW-012360", "38", "38-A-SHED-A1", 20.110, 63400.0, "2620170 / NF078180", "S355", 12.1, 1250,
         in_date="2026-12-05")
@@ -161,7 +164,7 @@ def _seed_batches():
     return b
 
 
-SEED_VER = 7   # bump when sample coils are added, so a saved demo stock picks them up
+SEED_VER = 8   # bump when sample coils are added, so a saved demo stock picks them up
 
 
 def _so(entry, num, date, code, name, lines):

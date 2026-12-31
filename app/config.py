@@ -23,6 +23,7 @@ class Settings:
     default_output_whs: str = "11"
     output_follows_input: bool = True  # output goes into the same warehouse as the input coil (all production types)
     coil_whs: str = "38"               # where our own coils are
+    min_coil_qty: float = 1.0          # batches below this (0.149 t ...) are scrap: never offered as a coil
     customer_coil_whs: str = "WHEELS INDIA:45"   # customer name part : warehouse of that customer's own coils (; between)
     job_work_whs: str = "54,45,53,58"  # Job Work: customers' coils are only in these warehouses (54 JobWork General first)
     job_customer_whs: str = "ASHOK LEYLAND:53"   # Job Work only: customer name part : its job-work warehouse
@@ -111,6 +112,7 @@ def load_settings(path: str | None = None) -> Settings:
                                   ).strip().lower() in ("1", "yes", "true", "on")
     s.attachments_dir = _get(cp, "app", "attachments_dir", s.attachments_dir)
     s.coil_whs = _get(cp, "app", "coil_whs", s.coil_whs)
+    s.min_coil_qty = _get(cp, "app", "min_coil_qty", s.min_coil_qty, float)
     s.customer_coil_whs = _get(cp, "app", "customer_coil_whs", s.customer_coil_whs)
     s.job_work_whs = _get(cp, "app", "job_work_whs", s.job_work_whs)
     s.job_customer_whs = _get(cp, "app", "job_customer_whs", s.job_customer_whs)
