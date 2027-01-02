@@ -662,10 +662,23 @@ async def program_sheet_save(request: Request, wid: int, user=Depends(need("plan
     wo.painting, wo.printing = f.get("painting") == "Y", f.get("printing") == "Y"
     wo.colour = (f.get("colour") or "")[:40]
     wo.prog_remarks = (f.get("prog_remarks") or "")[:250]
-    if f.get("action") != "print":
+    action = f.get("action")
+    if action not in ("print", "send"):
         db.commit()
         flash(request, "Cutting program saved.")
         return back(f"/wo/{wid}/sheet{q}")
+    if action == "send":
+        from ..models import User
+        if not wo.operator_id:
+            flash(request, "Choose the operator to send the cutting program to.", "err")
+            db.commit()
+            return back(f"/wo/{wid}/sheet{q}")
+        login = db.execute(select(User).where(User.operator_id == wo.operator_id, User.active)).scalars().first()
+        if not login:
+            flash(request, f"{wo.operator.name if wo.operator else 'This operator'} has no login yet. Admin → Users: "
+                           "add a user with role Operator and link it to this operator, then send again.", "err")
+            db.commit()
+            return back(f"/wo/{wid}/sheet{q}")
     if not wo.prog_no:
         wo.prog_no = "BSCQMS-PRD-" + next_no(db, "CTP")
     wo.prog_at, wo.prog_by = datetime.now(), user.name or user.username
@@ -677,8 +690,18 @@ async def program_sheet_save(request: Request, wid: int, user=Depends(need("plan
             services.set_wip_outputs(wip, services.default_wip_rows(wo))
     except BizError as e:
         db.rollback()
-        flash(request, f"Not printed: {e}", "err")
+        flash(request, f"Not {'sent' if action == 'send' else 'printed'}: {e}", "err")
         return back(f"/wo/{wid}/sheet{q}")
+    if action == "send":
+        db.flush()
+        wip = _open_wip(db, wo)
+        if wip:
+            wip.operator_id, wip.machine_id = wo.operator_id, wo.machine_id or wip.machine_id
+            wip.op_status, wip.op_sent_at, wip.op_sent_by = "Sent", datetime.now(), user.name or user.username
+        db.commit()
+        flash(request, f"Cutting program {wo.prog_no} sent to {wo.operator.name if wo.operator else 'the operator'}. "
+                       "It comes back here when the operator submits it.")
+        return back(f"/wip?sent={wip.id}" if wip else "/wip")
     db.commit()
     return back(f"/wo/{wid}/sheet/print?auto=1" + (f"&next={nxt}" if nxt else ""))
 
@@ -818,7 +841,10 @@ def wip_list(request: Request, user=Depends(current_user), db: Session = Depends
         like = f"%{q}%"
         s = s.where(or_(Wip.doc_no.like(like), Wip.input_batch.like(like)))
     new = fint(request.query_params.get("new"))
-    if new:
+    sent = fint(request.query_params.get("sent"))
+    if sent:
+        new = sent
+    elif new:
         flash(request, "Cutting program printed. It is waiting here with status Execute: open it to enter the actual "
                        "quantities and post to SAP.")
     return render(request, "wip_list.html", user, rows=db.execute(s).scalars().all(), status=st, q=q, new=new)

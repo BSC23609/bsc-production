@@ -148,7 +148,9 @@ def dashboard(request: Request, user=Depends(current_user), db: Session = Depend
 def users_page(request: Request, user=Depends(need("users")), db: Session = Depends(get_db)):
     rows = db.execute(select(User).order_by(User.username)).scalars().all()
     edit = db.get(User, int(request.query_params["edit"])) if request.query_params.get("edit") else None
-    return render(request, "users.html", user, rows=rows, edit=edit)
+    from ..models import Operator
+    ops = db.execute(select(Operator).where(Operator.active).order_by(Operator.name)).scalars().all()
+    return render(request, "users.html", user, rows=rows, edit=edit, operators=ops)
 
 
 @router.post("/users")
@@ -172,6 +174,7 @@ async def users_save(request: Request, user=Depends(need("users")), db: Session 
         db.add(u)
     u.username, u.name, u.role = uname, f.get("name") or uname, f.get("role")
     u.sap_user = (f.get("sap_user") or "")[:40]
+    u.operator_id = int(f.get("operator_id")) if (f.get("operator_id") or "").isdigit() else None
     u.email = (f.get("email") or "").strip().lower()[:150] or None
     u.active = f.get("active") == "on"
     if f.get("password"):

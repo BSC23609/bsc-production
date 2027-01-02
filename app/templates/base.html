@@ -45,6 +45,9 @@
 </header>
 <div class="wrap">
 <nav class="side">
+  {% if user.role == 'operator' %}
+  <a href="/my" class="{{ 'on' if p.startswith('/my') }}">My cutting programs</a>
+  {% else %}
   <a href="/" class="{{ 'on' if p == '/' }}">Dashboard</a>
   <div class="grp">Sales</div>
   {% if can('plan') %}<a href="/sales/open-so" class="{{ 'on' if p.startswith('/sales/open-so') or p.startswith('/sales/push') }}">Open SO (from SAP)</a>
@@ -54,6 +57,7 @@
   {% set rc = ready_count() %}<a href="/ready" class="{{ 'on' if p.startswith('/ready') }}">Ready for production{% if rc %} <span class="badge">{{ rc }}</span>{% endif %}</a>
   <a href="/wo" class="{{ 'on' if (p.startswith('/wo') and not p.startswith('/wo/from-so')) or p.startswith('/issue') or p.startswith('/indent') }}">Work orders</a>
   <a href="/wip" class="{{ 'on' if p.startswith('/wip') }}">WIP / completion</a>
+  <a href="/my" class="{{ 'on' if p.startswith('/my') }}">Operator programs</a>
   <a href="/adjust" class="{{ 'on' if p.startswith('/adjust') }}">Weight adjustment</a>
   <a href="/postings" class="{{ 'on' if p.startswith('/postings') }}">SAP posting log</a>
   <div class="grp">Reports</div>
@@ -71,6 +75,7 @@
   <a href="/users" class="{{ 'on' if p.startswith('/users') }}">Users</a>
   <a href="/notifications" class="{{ 'on' if p.startswith('/notifications') }}">Notifications</a>
   <a href="/system" class="{{ 'on' if p.startswith('/system') }}">System &amp; SAP check</a>
+  {% endif %}
   {% endif %}
 </nav>
 <main>

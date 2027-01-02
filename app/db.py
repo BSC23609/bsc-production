@@ -44,7 +44,7 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 # Bump when tables or columns change: a matching stamp lets a cold start skip the table checks.
-SCHEMA_VER = "PRD-21"
+SCHEMA_VER = "PRD-26"
 
 
 def _schema_stamp(eng):

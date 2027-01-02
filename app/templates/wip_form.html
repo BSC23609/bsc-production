@@ -5,6 +5,19 @@
   <div><h1>{{ wip.doc_no }} <span class="st {{ 's-amber' if wip.status == 'Draft' else STATUS_CLASS[wip.status] }}">{{ wip.status|wst }}</span></h1>
     <div class="muted">Production entry for <a href="/wo/{{ wo.id }}">{{ wo.doc_no }}</a> &middot; {{ WO_TYPES[wo.wo_type] }}{% if wo.card_name %} &middot; {{ wo.card_name }}{% endif %}</div></div>
 </div>
+{% if wip.op_status == 'Submitted' %}
+<div class="card" style="border-left:4px solid #1a7f37">
+  <h2>Submitted by the operator · {{ wip.op_submitted_by }} · {{ wip.op_submitted_at|dt }}</h2>
+  <p class="small muted">Good pieces below come from the operator; defective pieces were added as extra lines. Check, adjust if needed, then post to SAP.</p>
+  <table class="t"><tr><th>#</th><th>Size</th><th class="n">Actual</th><th class="n">Good</th><th class="n">Defective</th><th class="n">Scrap kg</th><th>Remarks</th><th>Packing</th><th>Sticker</th></tr>
+  {% for o in wip.outputs if o.kind == 'good' %}<tr><td>{{ loop.index }}</td><td>{{ o.thick|n }} × {{ o.width|n }}{% if o.length %} × {{ o.length|n }}{% endif %}</td>
+    <td class="n">{{ o.op_actual_pcs|int if o.op_actual_pcs is not none else '' }}</td><td class="n"><b>{{ o.op_good_pcs|int if o.op_good_pcs is not none else '' }}</b></td>
+    <td class="n">{{ o.op_def_pcs|int if o.op_def_pcs else '' }}</td><td class="n">{{ o.op_scrap_kg if o.op_scrap_kg else '' }}</td>
+    <td>{{ o.op_remarks or '' }}</td><td>{{ o.op_packing or '' }}</td><td>{{ o.op_sticker or '' }}</td></tr>{% endfor %}
+  </table>
+  <div class="small">Times: setting {{ wip.setting_start or '-' }}–{{ wip.setting_end or '-' }}, processing {{ wip.process_start or '-' }}–{{ wip.process_end or '-' }}{% if wip.op_remarks %} · <b>Remarks:</b> {{ wip.op_remarks }}{% endif %}</div>
+</div>
+{% elif wip.op_status in ('Sent', 'Saved') %}<div class="flash">This cutting program is with the operator ({{ wip.operator.name if wip.operator else '' }}) since {{ wip.op_sent_at|dt }}. You can still enter it here yourself.</div>{% endif %}
 {% if wip.status == 'Failed' and wip.error %}<div class="flash err">Last attempt failed in SAP: {{ wip.error }}</div>{% endif %}
 
 <form method="post" action="/wip/{{ wip.id }}/save" x-data='wipForm({{ data|tojson }})' x-init="init()">

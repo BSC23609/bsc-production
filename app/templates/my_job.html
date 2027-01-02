@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ wo.prog_no or w.doc_no }}{% endblock %}
+{% block content %}
+<div class="head"><div><h1>Cutting program {{ wo.prog_no or '' }}</h1>
+  <div class="muted">{{ w.doc_no }} · {{ wo.doc_no }}{% if wo.so_num %} · SO {{ wo.so_num }}{% endif %} · {{ wo.card_name or '' }}</div></div>
+  <a class="btn sec" href="/my">&larr; My programs</a></div>
+{% if locked %}<div class="flash ok">Submitted {{ w.op_submitted_at|dt }} by {{ w.op_submitted_by }}.{% if w.status == 'Posted' %} Posted to SAP.{% endif %}</div>{% endif %}
+<div class="card">
+  <div class="grid g4">
+    <div><label>Machine</label><div><b>{{ wo.machine.name if wo.machine else '-' }}</b></div></div>
+    <div><label>Operation</label><div><b>{{ wo.op_type or '-' }}</b></div></div>
+    <div><label>Location</label><div><b>{{ wo.location or '-' }}</b></div></div>
+    <div><label>Operator</label><div><b>{{ wo.operator.name if wo.operator else '-' }}</b></div></div>
+    <div><label>Input coil / batch</label><div><b>{{ w.input_batch }}</b></div><div class="small muted">{{ wo.input_item_name or wo.input_item }}</div></div>
+    <div><label>Coil no.</label><div><b>{{ wo.coil_no or '-' }}</b></div></div>
+    <div><label>Warehouse / bin</label><div><b>{{ w.input_whs }}</b> {{ w.input_bin_code }}</div></div>
+    <div><label>Painting / printing / colour</label><div><b>{{ 'Y' if wo.painting else 'N' }} / {{ 'Y' if wo.printing else 'N' }} / {{ wo.colour or '-' }}</b></div></div>
+  </div>
+  {% if wo.prog_remarks %}<div style="margin-top:8px"><label>Planner remarks</label><div>{{ wo.prog_remarks }}</div></div>{% endif %}
+</div>
+<form method="post" action="/my/{{ w.id }}">
+<fieldset {{ "disabled" if locked }} style="border:0;padding:0;margin:0;min-width:0">
+<div class="card">
+  <h2>Times</h2>
+  <div class="grid g4 optimes">
+  {% for key, label in times %}
+    <div><label>{{ label }}</label>
+      <div style="display:flex;gap:6px"><input type="time" name="{{ key }}" id="t_{{ key }}" value="{{ (w[key] or '')[:5] }}">
+      <button type="button" class="btn sec small" onclick="const d=new Date();document.getElementById('t_{{ key }}').value=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')">Now</button></div></div>
+  {% endfor %}
+  </div>
+</div>
+<div class="card tbl-wrap">
+  <h2>Output</h2>
+  <table class="t myout"><tr><th>#</th><th>Size (T × W × L)</th><th class="n">Planned pcs</th><th>Actual pcs</th><th>Good pcs *</th><th>Defective pcs</th><th>Scrap (kg)</th><th>Cutting remarks</th><th>Packing</th><th>Sticker</th></tr>
+  {% for o in w.outputs if o.kind == 'good' %}
+  <tr><td data-label="#">{{ loop.index }}</td>
+    <td data-label="Size"><b>{{ o.thick|n }} × {{ o.width|n }}{% if o.length %} × {{ o.length|n }}{% endif %}</b><div class="small muted">{{ o.item_name or o.item_code }}</div></td>
+    <td data-label="Planned pcs" class="n">{{ o.pcs|int if o.pcs and o.op_good_pcs is none else (o.pcs|int if o.pcs else '') }}</td>
+    <td data-label="Actual pcs"><input type="number" step="1" min="0" name="l{{ o.id }}_actual" value="{{ o.op_actual_pcs|int if o.op_actual_pcs is not none else '' }}" inputmode="numeric"></td>
+    <td data-label="Good pcs *"><input type="number" step="1" min="0" name="l{{ o.id }}_good" value="{{ o.op_good_pcs|int if o.op_good_pcs is not none else '' }}" inputmode="numeric" required></td>
+    <td data-label="Defective pcs"><input type="number" step="1" min="0" name="l{{ o.id }}_def" value="{{ o.op_def_pcs|int if o.op_def_pcs is not none else '' }}" inputmode="numeric"></td>
+    <td data-label="Scrap (kg)"><input type="number" step="0.1" min="0" name="l{{ o.id }}_scrap" value="{{ o.op_scrap_kg if o.op_scrap_kg is not none else '' }}" inputmode="decimal"></td>
+    <td data-label="Cutting remarks"><input name="l{{ o.id }}_remarks" value="{{ o.op_remarks or '' }}"></td>
+    <td data-label="Packing"><select name="l{{ o.id }}_packing">{% for v in ['', 'Done', 'Not done'] %}<option {{ 'selected' if (o.op_packing or '') == v }}>{{ v }}</option>{% endfor %}</select></td>
+    <td data-label="Sticker"><select name="l{{ o.id }}_sticker">{% for v in ['', 'Done', 'Not done'] %}<option {{ 'selected' if (o.op_sticker or '') == v }}>{{ v }}</option>{% endfor %}</select></td>
+  </tr>{% endfor %}
+  </table>
+  <p class="small muted">Tolerance: width ±15 mm, thickness ±0.5 mm, length ±10 mm, diagonal ±5 mm.</p>
+  <label>Remarks for the planner</label><input name="op_remarks" value="{{ w.op_remarks or '' }}">
+</div>
+{% if not locked %}
+<div class="actions">
+  <button class="btn" name="action" value="submit" onclick="return confirm('Submit this cutting program? You cannot change it after submitting.')">Submit</button>
+  <button class="btn sec" name="action" value="save" formnovalidate>Save (finish later)</button>
+</div>
+{% endif %}
+</fieldset>
+</form>
+{% endblock %}

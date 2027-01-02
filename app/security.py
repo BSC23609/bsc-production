@@ -20,6 +20,7 @@ ROLES = {
     "stores": "Stores (indent, issue, weight adjustment)",
     "accounts": "Accounts (view all, cancel WIP, adjustments, retries)",
     "viewer": "Viewer (read only)",
+    "operator": "Operator (my cutting programs only)",
 }
 
 PERMS = {
@@ -32,6 +33,7 @@ PERMS = {
     "adjust": {"admin", "stores", "accounts"},
     "postings": {"admin", "accounts"},
     "users": {"admin"},
+    "myjobs": {"admin", "production", "operator"},
 }
 
 
@@ -59,7 +61,12 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = db.get(User, uid) if uid else None
     if not user or not user.active:
         raise NotLoggedIn()
+    if user.role == "operator" and not request.url.path.startswith(OPERATOR_PATHS):
+        raise HTTPException(303, headers={"Location": "/my"})       # operators only see their cutting programs
     return user
+
+
+OPERATOR_PATHS = ("/my", "/password", "/logout", "/api/", "/static", "/offline")
 
 
 def can(user: User, perm: str) -> bool:

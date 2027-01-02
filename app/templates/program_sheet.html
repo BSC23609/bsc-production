@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="head"><div><h1>Cutting program · {{ wo.doc_no }}</h1>
-  <div class="muted">Check the typed details, then <b>Save &amp; print</b>. The handwritten columns (times, actual qty, defective, scrap…) stay blank on the print for the machine. After printing the work order goes to <b>WIP / completion</b> with status <b>Execute</b>.</div></div></div>
+  <div class="muted">Check the typed details, choose the <b>Operator</b>, then <b>Save &amp; send to operator</b>: it appears in the operator's login, who fills in the times and pieces and submits it back. (<b>Save &amp; print</b> still gives the paper sheet.) The handwritten columns (times, actual qty, defective, scrap…) stay blank on the print for the machine. After printing the work order goes to <b>WIP / completion</b> with status <b>Execute</b>.</div></div></div>
 <form method="post" action="/wo/{{ wo.id }}/sheet">
 <input type="hidden" name="next" value="{{ nxt.id if nxt else '' }}">
 <div class="card">
@@ -44,7 +44,8 @@
   <p class="small muted">To change sizes or pieces, edit the work order{% if wo.status == 'Planning' %} (<a href="/wo/{{ wo.id }}/edit">edit</a>){% endif %}.</p>
 </div>
 <div class="actions">
-  <button class="btn" name="action" value="print">Save &amp; print</button>
+  <button class="btn" name="action" value="send" title="Sends the program to the operator's own login; they fill it in and submit it back">Save &amp; send to operator</button>
+  <button class="btn sec" name="action" value="print">Save &amp; print</button>
   <button class="btn sec" name="action" value="save">Save</button>
   {% if wo.prog_no %}<a class="btn sec" href="/wo/{{ wo.id }}/sheet/print" target="_blank">Print again</a>{% endif %}
   <a class="btn sec" href="/wo/{{ wo.id }}">Work order</a>

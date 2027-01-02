@@ -38,6 +38,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(200))
     role: Mapped[str] = mapped_column(String(20), default="viewer")
     sap_user: Mapped[str] = mapped_column(String(40), default="")
+    operator_id: Mapped[int | None] = mapped_column(Integer, nullable=True)   # role Operator: which plant operator
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
@@ -348,6 +349,13 @@ class Wip(Base):
     created_by: Mapped[str] = mapped_column(String(60), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
     posted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # cutting program sent to the operator's login instead of printing (Sent -> Submitted)
+    op_status: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    op_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    op_sent_by: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    op_submitted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    op_submitted_by: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    op_remarks: Mapped[str | None] = mapped_column(String(500), nullable=True)
     outputs: Mapped[list["WipOutput"]] = relationship(back_populates="wip", cascade="all, delete-orphan",
                                                       order_by="WipOutput.line_no")
     wo = relationship("WorkOrder")
@@ -377,6 +385,14 @@ class WipOutput(Base):
     out_bin_abs: Mapped[int] = mapped_column(Integer, default=0)
     out_bin_code: Mapped[str] = mapped_column(String(60), default="")
     qc_status: Mapped[str] = mapped_column(String(20), default="Pending")  # Pending Passed Partly rejected
+    # what the operator filled in on the cutting program (the old handwritten columns)
+    op_actual_pcs: Mapped[float | None] = mapped_column(Float, nullable=True)
+    op_good_pcs: Mapped[float | None] = mapped_column(Float, nullable=True)
+    op_def_pcs: Mapped[float | None] = mapped_column(Float, nullable=True)
+    op_scrap_kg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    op_remarks: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    op_packing: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    op_sticker: Mapped[str | None] = mapped_column(String(30), nullable=True)
     wip: Mapped[Wip] = relationship(back_populates="outputs")
 
 

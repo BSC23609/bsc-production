@@ -84,6 +84,8 @@ app.include_router(masters.router)
 app.include_router(production.router)
 app.include_router(api.router)
 app.include_router(floor.router)
+from .routers import operator as _operator  # noqa: E402  operators' own cutting programs
+app.include_router(_operator.router)
 
 
 @app.exception_handler(NotLoggedIn)
@@ -97,6 +99,8 @@ def not_logged_in(request: Request, exc: NotLoggedIn):
 
 @app.exception_handler(HTTPException)
 def http_error(request: Request, exc: HTTPException):
+    if exc.status_code in (302, 303) and exc.headers and exc.headers.get("Location"):
+        return RedirectResponse(exc.headers["Location"], status_code=303)
     if request.url.path.startswith("/api/"):
         return HTMLResponse(str(exc.detail), status_code=exc.status_code)
     resp = render(request, "error.html", None, code=exc.status_code, detail=exc.detail)

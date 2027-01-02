@@ -17,6 +17,8 @@
     <div style="height:8px"></div><label>Work email (links the group portal sign-in)</label><input name="email" type="email" value="{{ edit.email or '' if edit else '' }}">
     <div style="height:8px"></div><label class="req">Role</label>
     <select name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if edit and edit.role == k }}>{{ v }}</option>{% endfor %}</select>
+    <div style="height:8px"></div><label>Operator (for role Operator: whose cutting programs this login receives)</label>
+    <select name="operator_id"><option value="">-</option>{% for o in operators %}<option value="{{ o.id }}" {{ 'selected' if edit and edit.operator_id == o.id }}>{{ o.name }} ({{ o.code }})</option>{% endfor %}</select>
     <div style="height:8px"></div><label>SAP user code (for Prepared By)</label><input name="sap_user" value="{{ edit.sap_user if edit else '' }}">
     <div style="height:8px"></div><label class="{{ '' if edit else 'req' }}">{{ 'New password (leave blank to keep)' if edit else 'Password' }}</label>
     <input name="password" type="password" autocomplete="new-password">
